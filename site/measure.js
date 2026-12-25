@@ -1,0 +1,199 @@
+// Finds the cuts in a video file. Nothing is uploaded: the browser reads the file and this looks at the pictures.
+// The library videos (tools/measure.mjs) and a person's own file go through this same code.
+(() => {
+  const RATE = 10; // pictures looked at per second
+  const WIDE = 36, TALL = 64; // every picture is shrunk to this
+  const READERS = 4; // parts of the video read at the same time
+  const LONGEST = 180;
+  const round = (n) => Math.round(n * 10) / 10;
+
+  const REACH = 4; // how far a piece of the picture may move and still be found again
+  const SAME = 18; // colour difference (0 to 255) that still counts as the same piece
+  const SUSPECT = 0.35; // share of the picture that has to change before a moment gets a closer look
+  const ALONE = 0.2; // how much more a cut changes than the steps next to it. Fast movement changes every step.
+  const RELIT = 0.3; // share of the changed pieces that keep their pattern when only the light changes
+  const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
+  const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
+  const FADING = 5; // the same for a fade
+
+  // How much of picture b is new: the share of its 48 pieces that are not in a, near the same place.
+  // Moving things and small captions change a few pieces. A cut changes most of them.
+  function changed(a, b) {
+    let fresh = 0;
+    for (let y = 0; y < TALL; y += 8) for (let x = 0; x < WIDE; x += 6) {
+      let best = SAME * 144 + 1;
+      for (let top = Math.max(0, y - REACH); top <= Math.min(TALL - 8, y + REACH); top++) {
+        for (let left = Math.max(0, x - REACH); left <= Math.min(WIDE - 6, x + REACH); left++) {
+          let sum = 0;
+          for (let j = 0; j < 8 && sum < best; j++) for (let i = 0; i < 6; i++) {
+            const p = ((top + j) * WIDE + left + i) * 4, q = ((y + j) * WIDE + x + i) * 4;
+            sum += Math.abs(a[p] - b[q]) + Math.abs(a[p + 1] - b[q + 1]) + Math.abs(a[p + 2] - b[q + 2]);
+          }
+          if (sum < best) best = sum;
+        }
+      }
+      if (best > SAME * 144) fresh++;
+    }
+    return fresh / 48;
+  }
+
+  // Moments that may be a cut. They get a closer look.
+  const suspects = (frames) => frames.map((_, i) => i).filter((i) => i && changed(frames[i - 1], frames[i]) >= SUSPECT);
+
+  // Is m a mix of a and b, or one flat colour? Then the picture is fading, not moving.
+  function mix(a, b, m) {
+    let aa = 0, bb = 0, ab = 0, am = 0, bm = 0, sa = 0, sb = 0, sm = 0, n = 0;
+    for (let i = 0; i < m.length; i++) {
+      if (i % 4 === 3) continue;
+      n++; sa += a[i]; sb += b[i]; sm += m[i];
+      aa += a[i] * a[i]; bb += b[i] * b[i]; ab += a[i] * b[i]; am += a[i] * m[i]; bm += b[i] * m[i];
+    }
+    aa -= sa * sa / n; bb -= sb * sb / n; ab -= sa * sb / n; am -= sa * sm / n; bm -= sb * sm / n;
+    const whole = aa * bb - ab * ab || 1, u = (am * bb - bm * ab) / whole, v = (bm * aa - am * ab) / whole;
+    const rest = (sm - u * sa - v * sb) / n;
+    let off = 0;
+    for (let i = 0; i < m.length; i++) if (i % 4 !== 3) off += Math.abs(m[i] - u * a[i] - v * b[i] - rest);
+    return off / n;
+  }
+
+  // Did only the light change? Then most changed pieces still show the same pattern, brighter or darker.
+  function relit(a, b) {
+    let fresh = 0, kept = 0;
+    for (let y = 0; y < TALL; y += 8) for (let x = 0; x < WIDE; x += 6) {
+      let off = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) {
+        const p = ((y + j) * WIDE + x + i) * 4, u = a[p] + a[p + 1] + a[p + 2], v = b[p] + b[p + 1] + b[p + 2];
+        off += Math.abs(a[p] - b[p]) + Math.abs(a[p + 1] - b[p + 1]) + Math.abs(a[p + 2] - b[p + 2]);
+        sa += u; sb += v; aa += u * u; bb += v * v; ab += u * v;
+      }
+      if (off <= SAME * 144) continue;
+      fresh++;
+      if ((ab - sa * sb / 48) / Math.sqrt((aa - sa * sa / 48) * (bb - sb * sb / 48) || 1) >= 0.85) kept++;
+    }
+    return fresh > 0 && kept / fresh >= RELIT;
+  }
+
+  // A cut happens in one step. Movement is spread over the steps around it too.
+  // before and after are the steps next to these, if we know them.
+  function sudden(parts, before = 0, after = 0) {
+    const most = Math.max(...parts), at = parts.indexOf(most), sides = [parts[at - 1] ?? before, parts[at + 1] ?? after];
+    return most >= SUSPECT && (most - Math.max(...sides) >= ALONE || (most >= 0.7 && most - Math.min(...sides) >= 0.5));
+  }
+
+  // A fade: within half a second the picture turns into another one, and every picture on the way is a mix of the two.
+  // A light that goes on or off looks the same, but keeps the pattern of the picture.
+  function fades(frames, i) {
+    for (let from = Math.max(0, i - FADING + 1); from < i; from++) for (let to = Math.max(i, from + 2); to <= from + FADING && to < frames.length; to++) {
+      if (frames.slice(from + 1, to).every((f) => mix(frames[from], frames[to], f) <= BLEND) && changed(frames[from], frames[to]) >= 0.6 && !relit(frames[from], frames[to])) return true;
+    }
+    return false;
+  }
+
+  // frames: ten pictures a second. closer: for each suspect i, the two pictures between i - 1 and i.
+  // Gives the numbers of the pictures that start a new shot.
+  function findCuts(frames, closer = {}) {
+    const groups = [], look = suspects(frames), parts = {}, steps = {};
+    for (const i of look) {
+      steps[i] = [frames[i - 1], ...(closer[i] || []), frames[i]];
+      parts[i] = steps[i].slice(1).map((f, k) => changed(steps[i][k], f));
+    }
+    for (const i of look) {
+      const at = parts[i].indexOf(Math.max(...parts[i]));
+      const cut = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1]);
+      if (!cut && !fades(frames, i)) continue;
+      const last = groups.at(-1);
+      if (last && i - last.end <= (cut && last.cut ? TOGETHER : FADING)) Object.assign(last, { end: i, cut });
+      else groups.push({ start: i, end: i, cut });
+    }
+    // A flash that ends on the same shot is not a cut.
+    const same = ({ start, end }) => end > start && [0, 1, 2].some((k) => frames[end + k] && changed(frames[start - 1], frames[end + k]) < SUSPECT);
+    // The first and last pictures are not shots of their own. Many videos open on one picture of the cover, or a black one.
+    const inside = ({ start }) => start > TOGETHER && start < frames.length - TOGETHER;
+    return groups.filter((g) => inside(g) && !same(g)).map((g) => g.start);
+  }
+
+  const wait = (video, event, start) => new Promise((resolve, reject) => {
+    const done = (result, value) => {
+      clearTimeout(timer);
+      video.removeEventListener(event, good);
+      video.removeEventListener("error", bad);
+      result(value);
+    };
+    const good = () => done(resolve);
+    const bad = () => done(reject, new Error("I can't read this video. Try an MP4 file."));
+    const timer = setTimeout(bad, 20000);
+    video.addEventListener(event, good);
+    video.addEventListener("error", bad);
+    start();
+  });
+
+  async function open(url) {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    await wait(video, "loadeddata", () => { video.src = url; video.load(); });
+    if (!video.videoWidth) throw new Error("I can't read the picture in this video. Try an MP4 file.");
+    // Some recordings do not say how long they are until you jump to the end.
+    if (video.duration === Infinity) await wait(video, "seeked", () => { video.currentTime = 1e7; });
+    return video;
+  }
+
+  // The small picture shown at every tenth of a second.
+  async function read(url, onProgress = () => {}) {
+    const videos = [];
+    try {
+      videos.push(await open(url));
+      const { duration, videoWidth: width, videoHeight: height } = videos[0];
+      if (duration > LONGEST + 1) throw new Error("This video is longer than 3 minutes. Pick a shorter one.");
+      const count = Math.max(1, Math.ceil(duration * RATE - 0.2));
+      while (videos.length < Math.min(READERS, count)) videos.push(await open(url));
+      const pictures = async (times, from, to) => {
+        let ready = 0;
+        return (await Promise.all(videos.map(async (video, part) => {
+          const canvas = document.createElement("canvas"), out = [];
+          canvas.width = WIDE; canvas.height = TALL;
+          const paint = canvas.getContext("2d", { willReadFrequently: true });
+          paint.imageSmoothingQuality = "medium";
+          for (const time of times.slice(Math.floor(times.length * part / videos.length), Math.floor(times.length * (part + 1) / videos.length))) {
+            await wait(video, "seeked", () => { video.currentTime = time + 0.01; });
+            paint.drawImage(video, 0, 0, WIDE, TALL);
+            out.push(paint.getImageData(0, 0, WIDE, TALL).data);
+            onProgress(from + (to - from) * ++ready / times.length);
+          }
+          return out;
+        }))).flat();
+      };
+      const frames = await pictures(Array.from({ length: count }, (_, i) => i / RATE), 0, 0.8);
+      const look = suspects(frames), extra = await pictures(look.flatMap((i) => [(i - 2 / 3) / RATE, (i - 1 / 3) / RATE]), 0.8, 1);
+      const closer = Object.fromEntries(look.map((i, k) => [i, extra.slice(2 * k, 2 * k + 2)]));
+      onProgress(1);
+      return { frames, closer, seconds: round(duration), width, height };
+    } finally {
+      for (const video of videos) { video.removeAttribute("src"); video.load(); }
+    }
+  }
+
+  async function file(source, onProgress) {
+    const url = typeof source === "string" ? source : URL.createObjectURL(source);
+    try {
+      const { frames, closer, seconds, width, height } = await read(url, onProgress);
+      return { seconds, cuts: findCuts(frames, closer).map((i) => i / RATE), width, height };
+    } finally {
+      if (url !== source) URL.revokeObjectURL(url);
+    }
+  }
+
+  // The same four numbers as in tools/build.py.
+  function features({ seconds, cuts }) {
+    const edges = [0, ...cuts, seconds];
+    return {
+      length: seconds,
+      gap: round(seconds / (cuts.length + 1)),
+      first_change: cuts.length ? cuts[0] : seconds,
+      longest_still: round(Math.max(...edges.slice(1).map((t, i) => t - edges[i]))),
+    };
+  }
+
+  globalThis.MEASURE = { file, read, findCuts, features, changed, WIDE, TALL };
+})();

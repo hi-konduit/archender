@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ArchEnder — One video</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#1a1c1d",
+            "on-secondary": "#ffffff",
+            "on-primary": "#ffffff",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "secondary": "#a03e3b",
+            "on-secondary-fixed-variant": "#812726",
+            "surface-container": "#eeeeef",
+            "on-tertiary-container": "#f4fffb",
+            "on-tertiary-fixed-variant": "#005046",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed": "#7ef7e0",
+            "on-tertiary-fixed": "#00201b",
+            "surface-variant": "#e2e2e3",
+            "surface-dim": "#dadadb",
+            "inverse-surface": "#2f3132",
+            "primary-fixed": "#ffdad7",
+            "on-tertiary": "#ffffff",
+            "on-surface-variant": "#5b403e",
+            "on-background": "#1a1c1d",
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#410004",
+            "primary": "#b71422",
+            "surface-tint": "#ba1724",
+            "inverse-primary": "#ffb3ae",
+            "surface": "#f9f9fa",
+            "primary-fixed-dim": "#ffb3ae",
+            "secondary-fixed-dim": "#ffb3ae",
+            "tertiary-container": "#008373",
+            "tertiary-fixed-dim": "#60dac4",
+            "on-primary-container": "#fffbff",
+            "on-secondary-container": "#741d1d",
+            "inverse-on-surface": "#f0f1f2",
+            "surface-bright": "#f9f9fa",
+            "outline-variant": "#e4beba",
+            "secondary-fixed": "#ffdad7",
+            "on-primary-fixed-variant": "#930014",
+            "background": "#f9f9fa",
+            "tertiary": "#00685a",
+            "outline": "#8f6f6d",
+            "on-secondary-fixed": "#410004",
+            "surface-container-high": "#e8e8e9",
+            "secondary-container": "#fe857f",
+            "surface-container-highest": "#e2e2e3",
+            "primary-container": "#db3237",
+            "surface-container-low": "#f3f3f4",
+            "on-error": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "gutter": "1.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen pb-28 md:pb-16">
+<header class="bg-surface dark:bg-inverse-surface sticky top-0 z-40">
+<nav aria-label="Primary" class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 md:px-10 py-4">
+<a class="text-headline-md font-headline-md font-bold text-on-surface dark:text-inverse-on-surface tracking-tight" href="#">
+        ArchEnder
+      </a>
+<div class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Ask
+        </a>
+<a aria-current="page" class="text-label-lg font-label-lg text-primary dark:text-inverse-primary font-bold hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Videos
+        </a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Check mine
+        </a>
+</div>
+<div class="hidden md:flex items-center">
+<a class="inline-flex items-center gap-2 rounded-full bg-surface-container-lowest/90 border border-outline-variant px-5 py-2.5 text-label-lg font-label-lg text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="arrow_back">arrow_back</span>
+<span>All videos</span>
+</a>
+</div>
+</nav>
+</header>
+<main class="w-full max-w-7xl mx-auto px-6 md:px-10 pt-4 md:pt-8 space-y-10">
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+<div class="lg:col-span-5 flex flex-col items-center lg:items-stretch gap-5">
+<div class="w-full max-w-[340px] mx-auto lg:mx-0">
+<div class="relative aspect-[9/16] w-full rounded-3xl bg-inverse-surface text-inverse-on-surface overflow-hidden flex flex-col justify-between p-6">
+<div class="flex items-center justify-between">
+<span class="rounded-full bg-surface-container-lowest/90 text-on-surface border border-outline-variant px-3.5 py-1 text-label-md font-label-md">
+                Short
+              </span>
+<span class="rounded-full bg-surface-container-lowest/90 text-on-surface border border-outline-variant px-3.5 py-1 text-label-md font-label-md tabular-nums" id="player-timecode">
+                0:00 / 0:48
+              </span>
+</div>
+<div class="flex flex-col items-center justify-center gap-4 my-auto">
+<button aria-label="Play or pause video preview" class="w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center active:scale-95 transition-all duration-150" id="play-toggle" type="button">
+<span class="material-symbols-outlined text-[36px]" data-icon="play_arrow" data-weight="fill" id="play-icon" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<span class="text-label-md font-label-md text-inverse-on-surface/80" id="player-status">
+                Tap to preview pacing
+              </span>
+</div>
+<div class="space-y-2">
+<p class="text-headline-sm font-headline-sm text-inverse-on-surface">
+                I built a $0 desk setup in 48 hours
+              </p>
+<p class="text-body-sm font-body-sm text-inverse-on-surface/75">
+                @kaimakes • 27 cuts
+              </p>
+</div>
+</div>
+<div class="mt-4 bg-surface-container-lowest rounded-3xl p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-label-lg font-label-lg text-on-surface">Edit strip</span>
+<span class="text-label-md font-label-md text-primary" id="active-scene-label">0:00 • Hook</span>
+</div>
+<div aria-label="Video timeline" aria-valuemax="48" aria-valuemin="0" aria-valuenow="0" class="relative h-14 bg-surface-container rounded-2xl overflow-hidden cursor-pointer select-none flex items-center px-2 gap-1" id="timeline-track" role="slider" tabindex="0">
+<div class="h-9 flex-[4] rounded-xl bg-primary-fixed"></div>
+<div class="h-9 flex-[11] rounded-xl bg-surface-container-highest"></div>
+<div class="h-9 flex-[17] rounded-xl bg-surface-container-highest"></div>
+<div class="h-9 flex-[12] rounded-xl bg-surface-container-highest"></div>
+<div class="h-9 flex-[4] rounded-xl bg-primary-fixed"></div>
+<div class="absolute top-1 bottom-1 left-[2%] w-1 rounded-full bg-primary pointer-events-none transition-all duration-150" id="playhead"></div>
+</div>
+<div class="flex items-center justify-between mt-2.5 text-label-sm font-label-sm text-on-surface-variant tabular-nums">
+<span>0:00</span>
+<span>0:15</span>
+<span>0:32</span>
+<span>0:48</span>
+</div>
+</div>
+</div>
+</div>
+<div class="lg:col-span-7 flex flex-col gap-6">
+<div class="space-y-2">
+<span class="inline-block rounded-full bg-surface-container-lowest/90 border border-outline-variant px-4 py-1.5 text-label-md font-label-md text-on-surface-variant">
+            One video breakdown
+          </span>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface">
+            I built a $0 desk setup in 48 hours
+          </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant">
+            Fast visual resets every two seconds keep viewers watching until the final reveal.
+          </p>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+<div class="bg-surface-container-lowest rounded-3xl p-6 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant">Views</span>
+<span class="font-headline-md text-headline-md text-on-surface">4.2M views</span>
+</div>
+<div class="bg-surface-container-lowest rounded-3xl p-6 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant">Length</span>
+<span class="font-headline-md text-headline-md text-on-surface">0:48</span>
+</div>
+<div class="bg-surface-container-lowest rounded-3xl p-6 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant">New picture every</span>
+<span class="font-headline-md text-headline-md text-primary">1.8 seconds</span>
+</div>
+<div class="bg-surface-container-lowest rounded-3xl p-6 flex flex-col justify-between gap-2">
+<span class="text-label-md font-label-md text-on-surface-variant">Longest wait</span>
+<span class="font-headline-md text-headline-md text-on-surface">3.2s</span>
+</div>
+<div class="bg-surface-container-lowest rounded-3xl p-6 flex flex-col justify-between gap-2 col-span-2 sm:col-span-2">
+<span class="text-label-md font-label-md text-on-surface-variant">Talking speed</span>
+<span class="font-headline-md text-headline-md text-on-surface">165 wpm</span>
+</div>
+</div>
+</div>
+</section>
+<section class="space-y-6">
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-5">
+<div class="flex items-center justify-between gap-4 flex-wrap">
+<h2 class="font-headline-md text-headline-md text-on-surface">Why it did well</h2>
+<span class="text-label-md font-label-md text-on-surface-variant">4 key takeaways</span>
+</div>
+<ul class="space-y-4">
+<li class="flex items-start gap-3.5">
+<span class="shrink-0 rounded-full bg-primary text-on-primary px-3 py-1 text-label-sm font-label-sm mt-0.5">
+              Proven
+            </span>
+<p class="font-body-md text-body-md text-on-surface">
+              The first frame shows an empty corner next to a $0 price tag, so viewers immediately understand the challenge without reading a title.
+            </p>
+</li>
+<li class="flex items-start gap-3.5">
+<span class="shrink-0 rounded-full bg-primary text-on-primary px-3 py-1 text-label-sm font-label-sm mt-0.5">
+              Proven
+            </span>
+<p class="font-body-md text-body-md text-on-surface">
+              Every 1.8 seconds the camera angle or prop changes, preventing the middle section from feeling slow.
+            </p>
+</li>
+<li class="flex items-start gap-3.5">
+<span class="shrink-0 rounded-full border border-outline-variant text-on-surface-variant px-3 py-1 text-label-sm font-label-sm mt-0.5">
+              Guess
+            </span>
+<p class="font-body-md text-body-md text-on-surface">
+              Holding back the finished desk until 0:44 likely pushed viewers to stay through the sanding and painting clips.
+            </p>
+</li>
+<li class="flex items-start gap-3.5">
+<span class="shrink-0 rounded-full border border-outline-variant text-on-surface-variant px-3 py-1 text-label-sm font-label-sm mt-0.5">
+              Guess
+            </span>
+<p class="font-body-md text-body-md text-on-surface">
+              The upbeat, word-by-word captions probably helped viewers watching on mute in class or on the bus.
+            </p>
+</li>
+</ul>
+</article>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary" data-icon="format_quote">format_quote</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">First line</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface">
+            "I had zero dollars and two days to turn this empty corner into a real desk."
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Starts right in the middle of the problem with no greeting or intro.
+          </p>
+</article>
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary" data-icon="subtitles">subtitles</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Captions</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface">
+            Two-word chunks centered just above the bottom third, with key numbers highlighted.
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Easy to read at 165 wpm without covering the desk build.
+          </p>
+</article>
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary" data-icon="graphic_eq">graphic_eq</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Sound</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface">
+            Crisp voiceover layered over real room sounds—sanding wood, clicking switches, and a soft beat underneath.
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Music drops out for half a second right before the final reveal.
+          </p>
+</article>
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary" data-icon="flag">flag</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Ending</h3>
+</div>
+<p class="font-body-md text-body-md text-on-surface">
+            Ends on a clean wide shot of the finished desk with the monitor turning on—no "like and subscribe" outro.
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Loops smoothly back into the empty corner at 0:00.
+          </p>
+</article>
+</div>
+<article class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 space-y-5">
+<div class="flex items-center justify-between gap-4 flex-wrap">
+<h2 class="font-headline-md text-headline-md text-on-surface">Scene list</h2>
+<span class="text-label-md font-label-md text-on-surface-variant">Tap a scene to jump</span>
+</div>
+<div class="divide-y divide-surface-container">
+<button class="scene-row w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-surface-container-low rounded-2xl px-3 transition-colors" data-label="0:00 • Hook" data-time="0" type="button">
+<div class="flex items-center gap-4">
+<span class="rounded-full bg-primary text-on-primary px-3.5 py-1 text-label-md font-label-md tabular-nums">0:00</span>
+<div>
+<p class="font-body-md text-body-md font-semibold text-on-surface">Hook: Empty corner + $0 rule</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Fast 4-cut montage showing the bare wall</p>
+</div>
+</div>
+<span class="text-label-md font-label-md text-on-surface-variant shrink-0">Fast</span>
+</button>
+<button class="scene-row w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-surface-container-low rounded-2xl px-3 transition-colors" data-label="0:04 • Finding parts" data-time="4" type="button">
+<div class="flex items-center gap-4">
+<span class="rounded-full bg-surface-container text-on-surface px-3.5 py-1 text-label-md font-label-md tabular-nums">0:04</span>
+<div>
+<p class="font-body-md text-body-md font-semibold text-on-surface">Finding free wood and a curb chair</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Handheld walking shots, 1.5s per clip</p>
+</div>
+</div>
+<span class="text-label-md font-label-md text-on-surface-variant shrink-0">Fast</span>
+</button>
+<button class="scene-row w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-surface-container-low rounded-2xl px-3 transition-colors" data-label="0:15 • The build" data-time="15" type="button">
+<div class="flex items-center gap-4">
+<span class="rounded-full bg-surface-container text-on-surface px-3.5 py-1 text-label-md font-label-md tabular-nums">0:15</span>
+<div>
+<p class="font-body-md text-body-md font-semibold text-on-surface">Sanding, painting, and cable hiding</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Close-ups with natural tool sounds</p>
+</div>
+</div>
+<span class="text-label-md font-label-md text-on-surface-variant shrink-0">Steady</span>
+</button>
+<button class="scene-row w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-surface-container-low rounded-2xl px-3 transition-colors" data-label="0:32 • Almost failed" data-time="32" type="button">
+<div class="flex items-center gap-4">
+<span class="rounded-full bg-surface-container text-on-surface px-3.5 py-1 text-label-md font-label-md tabular-nums">0:32</span>
+<div>
+<p class="font-body-md text-body-md font-semibold text-on-surface">Wobbly leg problem + quick fix</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Longest single shot (3.2s) builds tension</p>
+</div>
+</div>
+<span class="text-label-md font-label-md text-on-surface-variant shrink-0">Slow</span>
+</button>
+<button class="scene-row w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-surface-container-low rounded-2xl px-3 transition-colors" data-label="0:44 • Final reveal" data-time="44" type="button">
+<div class="flex items-center gap-4">
+<span class="rounded-full bg-surface-container text-on-surface px-3.5 py-1 text-label-md font-label-md tabular-nums">0:44</span>
+<div>
+<p class="font-body-md text-body-md font-semibold text-on-surface">Final reveal + monitor power-on</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Clean wide shot that loops to 0:00</p>
+</div>
+</div>
+<span class="text-label-md font-label-md text-on-surface-variant shrink-0">Payoff</span>
+</button>
+</div>
+</article>
+</section>
+</main>
+<nav aria-label="Mobile navigation" class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 max-w-md w-fit bg-surface-container-lowest/90 dark:bg-inverse-surface/90 rounded-full border border-outline-variant dark:border-outline">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="auto_awesome">auto_awesome</span>
+<span class="text-label-sm font-label-sm mt-0.5">Ask</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container rounded-full px-5 py-2 active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="smart_display">smart_display</span>
+<span class="text-label-sm font-label-sm mt-0.5">Videos</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="check_circle">check_circle</span>
+<span class="text-label-sm font-label-sm mt-0.5">Check mine</span>
+</a>
+</nav>
+<script>
+    (function () {
+      const totalSeconds = 48;
+      let currentSeconds = 0;
+      let isPlaying = false;
+      let timer = null;
+
+      const playToggle = document.getElementById('play-toggle');
+      const playIcon = document.getElementById('play-icon');
+      const playerStatus = document.getElementById('player-status');
+      const playerTimecode = document.getElementById('player-timecode');
+      const playhead = document.getElementById('playhead');
+      const timelineTrack = document.getElementById('timeline-track');
+      const activeSceneLabel = document.getElementById('active-scene-label');
+      const sceneRows = document.querySelectorAll('.scene-row');
+
+      const scenes = [
+        { time: 0, label: '0:00 • Hook' },
+        { time: 4, label: '0:04 • Finding parts' },
+        { time: 15, label: '0:15 • The build' },
+        { time: 32, label: '0:32 • Almost failed' },
+        { time: 44, label: '0:44 • Final reveal' }
+      ];
+
+      function formatTime(sec) {
+        const s = Math.floor(sec);
+        return '0:' + (s < 10 ? '0' + s : s);
+      }
+
+      function updateUI() {
+        const pct = Math.min(98, Math.max(2, (currentSeconds / totalSeconds) * 100));
+        playhead.style.left = pct + '%';
+        playerTimecode.textContent = formatTime(currentSeconds) + ' / 0:48';
+        timelineTrack.setAttribute('aria-valuenow', String(Math.floor(currentSeconds)));
+
+        let currentScene = scenes[0];
+        for (const s of scenes) {
+          if (currentSeconds >= s.time) currentScene = s;
+        }
+        activeSceneLabel.textContent = currentScene.label;
+      }
+
+      function setPlaying(next) {
+        isPlaying = next;
+        if (isPlaying) {
+          playIcon.textContent = 'pause';
+          playerStatus.textContent = 'Playing pacing preview';
+          timer = setInterval(() => {
+            currentSeconds += 0.25;
+            if (currentSeconds >= totalSeconds) {
+              currentSeconds = 0;
+            }
+            updateUI();
+          }, 250);
+        } else {
+          playIcon.textContent = 'play_arrow';
+          playerStatus.textContent = 'Tap to preview pacing';
+          clearInterval(timer);
+        }
+      }
+
+      playToggle.addEventListener('click', () => setPlaying(!isPlaying));
+
+      timelineTrack.addEventListener('click', (e) => {
+        const rect = timelineTrack.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        currentSeconds = Math.round(ratio * totalSeconds);
+        updateUI();
+      });
+
+      sceneRows.forEach((row) => {
+        row.addEventListener('click', () => {
+          const t = Number(row.getAttribute('data-time')) || 0;
+          currentSeconds = t;
+          updateUI();
+        });
+      });
+
+      updateUI();
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ArchEnder — Ask</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#005046",
+            "surface": "#f9f9fa",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f3f3f4",
+            "on-secondary": "#ffffff",
+            "on-background": "#1a1c1d",
+            "primary": "#b71422",
+            "on-primary-container": "#fffbff",
+            "on-secondary-fixed-variant": "#812726",
+            "primary-fixed-dim": "#ffb3ae",
+            "surface-container": "#eeeeef",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "inverse-on-surface": "#f0f1f2",
+            "surface-tint": "#ba1724",
+            "secondary-container": "#fe857f",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#741d1d",
+            "surface-container-high": "#e8e8e9",
+            "on-primary-fixed-variant": "#930014",
+            "on-error": "#ffffff",
+            "error-container": "#ffdad6",
+            "tertiary": "#00685a",
+            "secondary-fixed": "#ffdad7",
+            "outline-variant": "#e4beba",
+            "on-surface": "#1a1c1d",
+            "secondary": "#a03e3b",
+            "background": "#f9f9fa",
+            "on-error-container": "#93000a",
+            "outline": "#8f6f6d",
+            "surface-container-highest": "#e2e2e3",
+            "primary-container": "#db3237",
+            "on-primary-fixed": "#410004",
+            "on-tertiary-container": "#f4fffb",
+            "surface-variant": "#e2e2e3",
+            "inverse-surface": "#2f3132",
+            "surface-dim": "#dadadb",
+            "on-surface-variant": "#5b403e",
+            "tertiary-container": "#008373",
+            "surface-bright": "#f9f9fa",
+            "tertiary-fixed-dim": "#60dac4",
+            "primary-fixed": "#ffdad7",
+            "on-tertiary-fixed": "#00201b",
+            "secondary-fixed-dim": "#ffb3ae",
+            "tertiary-fixed": "#7ef7e0",
+            "inverse-primary": "#ffb3ae",
+            "on-secondary-fixed": "#410004"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "gutter": "1.25rem",
+            "space-xl": "2.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- TopNavBar -->
+<header class="w-full bg-surface dark:bg-inverse-surface">
+<nav aria-label="Primary Navigation" class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 md:px-10 py-4">
+<a class="text-headline-md font-headline-md font-bold text-on-surface dark:text-inverse-on-surface tracking-tight active:scale-95 transition-all duration-150" href="#">
+        ArchEnder
+      </a>
+<div class="hidden md:flex items-center gap-8">
+<a aria-current="page" class="text-label-lg font-label-lg text-primary dark:text-inverse-primary font-bold hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Ask
+        </a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Videos
+        </a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Check mine
+        </a>
+</div>
+</nav>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 w-full max-w-4xl mx-auto px-6 md:px-10 pt-10 pb-32 md:pt-20 md:pb-20 flex flex-col justify-center">
+<!-- Calm Intro Heading -->
+<section class="text-center mb-8 md:mb-10">
+<h1 class="text-headline-lg-mobile font-headline-lg-mobile md:text-headline-lg md:font-headline-lg text-on-surface mb-3">
+        How are Shorts made?
+      </h1>
+<p class="text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface-variant max-w-xl mx-auto">
+        Ask about pacing, hooks, captions, or sound. Get clear answers built for vertical video.
+      </p>
+</section>
+<!-- Layer 3: Floating Question Bar -->
+<section aria-label="Ask a question" class="w-full mb-10 md:mb-12">
+<form class="bg-surface-container-lowest/90 border border-outline-variant rounded-full p-2 pl-6 flex items-center justify-between gap-3 transition-colors duration-150 focus-within:border-primary" id="ask-form">
+<label class="sr-only" for="question-input">Ask a question about YouTube Shorts</label>
+<input class="w-full bg-transparent border-0 focus:ring-0 p-0 text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface placeholder:text-on-surface-variant" id="question-input" placeholder="Ask anything about editing Shorts..." type="text" value="How fast should I cut a story video?"/>
+<button class="shrink-0 bg-primary text-on-primary text-label-lg font-label-lg rounded-full px-6 py-3 md:px-8 md:py-3.5 hover:bg-primary-container active:scale-95 transition-all duration-150" type="submit">
+          Ask
+        </button>
+</form>
+</section>
+<!-- Layer 2: Solid Reading Cards (2x2 Example Questions Grid) -->
+<section aria-label="Example questions" class="w-full">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+<button class="example-card text-left bg-surface-container-lowest rounded-lg p-6 flex flex-col justify-between gap-4 hover:bg-surface-container-low active:scale-95 transition-all duration-150" data-question="What makes people watch past the first 3 seconds?" type="button">
+<span class="text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface font-medium">
+            What makes people watch past the first 3 seconds?
+          </span>
+<span class="text-label-md font-label-md text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+<span>Try this question</span>
+</span>
+</button>
+<button class="example-card text-left bg-surface-container-lowest rounded-lg p-6 flex flex-col justify-between gap-4 hover:bg-surface-container-low active:scale-95 transition-all duration-150" data-question="How loud should background music be?" type="button">
+<span class="text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface font-medium">
+            How loud should background music be?
+          </span>
+<span class="text-label-md font-label-md text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+<span>Try this question</span>
+</span>
+</button>
+<button class="example-card text-left bg-surface-container-lowest rounded-lg p-6 flex flex-col justify-between gap-4 hover:bg-surface-container-low active:scale-95 transition-all duration-150" data-question="When do creators use jump cuts vs. smooth transitions?" type="button">
+<span class="text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface font-medium">
+            When do creators use jump cuts vs. smooth transitions?
+          </span>
+<span class="text-label-md font-label-md text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+<span>Try this question</span>
+</span>
+</button>
+<button class="example-card text-left bg-surface-container-lowest rounded-lg p-6 flex flex-col justify-between gap-4 hover:bg-surface-container-low active:scale-95 transition-all duration-150" data-question="How big should captions be on a phone screen?" type="button">
+<span class="text-body-md font-body-md md:text-body-lg md:font-body-lg text-on-surface font-medium">
+            How big should captions be on a phone screen?
+          </span>
+<span class="text-label-md font-label-md text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]" data-icon="arrow_forward">arrow_forward</span>
+<span>Try this question</span>
+</span>
+</button>
+</div>
+</section>
+</main>
+<!-- Layer 3: BottomNavBar (Mobile Only) -->
+<nav aria-label="Bottom Navigation" class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 max-w-md w-fit bg-surface-container-lowest/90 dark:bg-inverse-surface/90 rounded-full border border-outline-variant dark:border-outline">
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container rounded-full px-5 py-2 active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="auto_awesome" data-weight="fill" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span class="text-label-sm font-label-sm">Ask</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="smart_display">smart_display</span>
+<span class="text-label-sm font-label-sm">Videos</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="check_circle">check_circle</span>
+<span class="text-label-sm font-label-sm">Check mine</span>
+</a>
+</nav>
+<script>
+    const input = document.getElementById('question-input');
+    const exampleCards = document.querySelectorAll('.example-card');
+    const askForm = document.getElementById('ask-form');
+
+    exampleCards.forEach((card) => {
+      card.addEventListener('click', () => {
+        const question = card.getAttribute('data-question');
+        if (question && input) {
+          input.value = question;
+          input.focus();
+        }
+      });
+    });
+
+    if (askForm) {
+      askForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        input.focus();
+      });
+    }
+  </script>
+</body></html>

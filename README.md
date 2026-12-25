@@ -1,0 +1,71 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
+# ArchEnder
+
+Ask how popular YouTube Shorts are made. Get a short answer, with the videos behind it.
+
+- **Ask a question**, like "What spacing do story videos have?"
+- **See the edit.** Each video has a strip that shows every moment when something new appears, plus its captions, sound, first line and ending.
+- **Check your own video.** Choose a video file and see its cuts next to real Shorts. The video stays on your computer.
+- **Know what is real.** Every claim is marked "Proven" (counted from the videos) or "Guess" (what the numbers may mean).
+
+## Try it
+
+Open **https://hi-konduit.github.io/archender/**. There is nothing to install. It answers from the counted videos, without AI.
+
+You can also download this folder and open `site/index.html`.
+
+## Use your own Hack Club AI key
+
+With a key you can ask in your own words. [Hack Club AI](https://ai.hackclub.com) is free for teens 18 and under: $3 a day. One question costs about 3 cents.
+
+1. Install [Node.js](https://nodejs.org) 20 or newer.
+2. Run `npx github:hi-konduit/archender`. ArchEnder opens in your browser. (If you downloaded this folder, `node archender.mjs` does the same.)
+3. Choose **Connect AI** and paste your key.
+
+Hack Club AI does not accept calls from other websites. That is why this part runs on your computer. Your key goes straight from there to Hack Club. It stays in memory until you close ArchEnder, and it is never saved. You can also set `HACKCLUB_AI_KEY` before you start.
+
+The AI picks which counted facts fit your question, and writes the guesses. It can't write a "Proven" line. A guess is thrown away if it names no real video, or has a number that is not in those videos.
+
+## Check mine
+
+Choose **Check mine**, pick your video (up to 3 minutes) and say what kind it is. Your browser finds the cuts, and ArchEnder puts them next to library videos measured by the same code. This needs no AI and no key.
+
+With a key you can also ask the AI for ideas. It then gets about 12 small still pictures, the numbers and the first line you typed. Nothing is sent before you press the button. The AI only writes guesses.
+
+ArchEnder can't fetch a video from a YouTube link. Choose the file.
+
+## How it works
+
+1. `data/` lists 60 Shorts: 20 story, 20 small business and 20 explainers. Each genre has 5 breakouts, 5 from famous creators, 5 normal ones and 5 flops.
+2. Gemini watched each video without seeing its views and described it. The notes are in `data/notes/`.
+3. `tools/build.py` counts the edits, compares breakouts with normal videos and flops, and writes `site/library.js`.
+4. `site/engine.js` matches a question to those counts. This part uses no AI.
+5. `site/ai.js` and `archender.mjs` add the answers with your own key.
+6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
+7. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
+
+A difference is called a weak hint only if shuffling the videos gives one that big less than 5 times in 100. Even then it is marked "Guess".
+
+## Limits
+
+- 60 videos can't prove why something got popular.
+- Times are good to about 1 second. Very fast cuts can be missed.
+- Gemini wrote the notes in several chats, and some notes have more detail than others. That can change the number of cuts it lists.
+- Talking speed is known for 32 videos, and for no story videos.
+- Nobody has checked the music notes.
+- Check mine can miss cuts: slow fades, slides, changing drawings and small jumps. Very fast movement can look like a cut. In 8 videos checked by eye it found 107 cuts correctly, missed about 12 and added 1 to 5. Explainers were the least exact.
+- Check mine has no numbers for 3 famous videos, because they could not be downloaded. It does not use famous videos in its claims.
+
+## Change it
+
+```
+python3 tools/build.py     # after changing anything in data/
+node --test tests/*.mjs    # check the answers
+```
+
+The web page is the `site/` folder on the `gh-pages` branch. To update it: `git subtree push --prefix site origin gh-pages`.
+
+The font is [Plus Jakarta Sans](site/fonts/OFL.txt), under the SIL Open Font License.
+
+Created in [T3 Code](https://t3.codes).

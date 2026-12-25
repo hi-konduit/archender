@@ -1,0 +1,10 @@
+{
+  "name": "archender",
+  "version": "1.1.0",
+  "description": "Ask how popular YouTube Shorts are made. Get a short answer, with the videos behind it.",
+  "type": "module",
+  "bin": { "archender": "archender.mjs" },
+  "files": ["archender.mjs", "site"],
+  "scripts": { "start": "node archender.mjs", "test": "node --test tests/*.mjs" },
+  "engines": { "node": ">=20" }
+}

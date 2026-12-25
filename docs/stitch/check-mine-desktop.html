@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ArchEnder — Check mine</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#00685a",
+            "surface": "#f9f9fa",
+            "on-secondary-container": "#741d1d",
+            "secondary": "#a03e3b",
+            "primary-fixed": "#ffdad7",
+            "on-error": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "primary-fixed-dim": "#ffb3ae",
+            "on-tertiary-container": "#f4fffb",
+            "primary-container": "#db3237",
+            "on-tertiary-fixed-variant": "#005046",
+            "on-secondary-fixed-variant": "#812726",
+            "surface-tint": "#ba1724",
+            "on-primary-fixed-variant": "#930014",
+            "on-primary-fixed": "#410004",
+            "on-surface": "#1a1c1d",
+            "on-secondary": "#ffffff",
+            "on-surface-variant": "#5b403e",
+            "tertiary-container": "#008373",
+            "inverse-primary": "#ffb3ae",
+            "surface-container-high": "#e8e8e9",
+            "primary": "#b71422",
+            "error-container": "#ffdad6",
+            "outline": "#8f6f6d",
+            "on-secondary-fixed": "#410004",
+            "on-tertiary-fixed": "#00201b",
+            "surface-container-highest": "#e2e2e3",
+            "secondary-fixed-dim": "#ffb3ae",
+            "surface-variant": "#e2e2e3",
+            "secondary-fixed": "#ffdad7",
+            "surface-container": "#eeeeef",
+            "surface-container-low": "#f3f3f4",
+            "tertiary-fixed": "#7ef7e0",
+            "on-primary-container": "#fffbff",
+            "background": "#f9f9fa",
+            "outline-variant": "#e4beba",
+            "secondary-container": "#fe857f",
+            "inverse-on-surface": "#f0f1f2",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#60dac4",
+            "on-background": "#1a1c1d",
+            "inverse-surface": "#2f3132",
+            "surface-dim": "#dadadb",
+            "surface-bright": "#f9f9fa",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2.5rem",
+            "margin": "1.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col pb-28 md:pb-12">
+<!-- TopNavBar -->
+<header class="w-full bg-surface dark:bg-inverse-surface sticky top-0 z-40">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 md:px-10 py-4">
+<a class="text-headline-md font-headline-md font-bold text-on-surface dark:text-inverse-on-surface tracking-tight" href="#">
+        ArchEnder
+      </a>
+<!-- Desktop Navigation Links -->
+<nav aria-label="Primary" class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Ask
+        </a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Videos
+        </a>
+<a aria-current="page" class="text-label-lg font-label-lg text-primary dark:text-inverse-primary font-bold hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+          Check mine
+        </a>
+</nav>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 w-full max-w-5xl mx-auto px-6 md:px-10 pt-4 md:pt-8 space-y-8">
+<!-- Page Header -->
+<section class="space-y-2">
+<h1 class="text-headline-lg-mobile font-headline-lg-mobile md:text-headline-lg md:font-headline-lg text-on-surface">
+        Check mine
+      </h1>
+<p class="text-body-md font-body-md text-on-surface-variant max-w-2xl">
+        Drop your Short or paste a link to see how your cut pacing stacks up against breakout videos.
+      </p>
+</section>
+<!-- 1. Upload / Link Section -->
+<section aria-label="Upload or link your Short" class="space-y-4">
+<!-- Dropzone Card -->
+<div class="bg-surface-container-lowest rounded-lg p-8 md:p-10 border-2 border-dashed border-outline-variant flex flex-col items-center justify-center text-center transition-colors duration-150 cursor-pointer" id="dropzone">
+<div class="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center text-primary mb-4" data-icon="upload_file">
+<span class="material-symbols-outlined text-headline-md">upload_file</span>
+</div>
+<h2 class="text-headline-sm font-headline-sm text-on-surface mb-1">
+          Drop your Short here
+        </h2>
+<p class="text-body-sm font-body-sm text-on-surface-variant mb-5" id="file-status">
+          MP4 or MOV up to 60 seconds
+        </p>
+<input accept="video/*" class="hidden" id="file-input" type="file"/>
+<button class="rounded-full bg-surface-container-lowest/90 border border-outline-variant px-6 py-2.5 text-label-lg font-label-lg text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" id="browse-btn" type="button">
+          or browse files
+        </button>
+</div>
+<!-- Paste Link Input Bar -->
+<form class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3" id="link-form">
+<div class="relative flex-1">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-on-surface-variant" data-icon="link">
+<span class="material-symbols-outlined">link</span>
+</div>
+<input class="w-full rounded-full bg-surface-container-lowest/90 border border-outline-variant pl-12 pr-5 py-3.5 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-150" id="shorts-url" placeholder="Paste a YouTube Shorts link..." type="url"/>
+</div>
+<button class="rounded-full bg-primary text-on-primary px-8 py-3.5 text-label-lg font-label-lg hover:bg-primary-container active:scale-95 transition-all duration-150 shrink-0" type="submit">
+          Check
+        </button>
+</form>
+</section>
+<!-- 2. Comparison Result Section -->
+<section aria-label="Pacing comparison results" class="bg-surface-container-lowest rounded-lg p-6 md:p-8 space-y-8" id="comparison-card">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<h2 class="text-headline-md font-headline-md text-on-surface">
+          How your pacing compares
+        </h2>
+<span class="inline-flex items-center gap-1.5 rounded-full bg-surface-container px-3.5 py-1.5 text-label-md font-label-md text-on-surface-variant w-fit">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+          Vertical lines = cuts
+        </span>
+</div>
+<!-- Stacked Timeline Strips -->
+<div class="space-y-6">
+<!-- Top Strip: My edit -->
+<div class="space-y-2.5">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<div class="flex items-center gap-2.5">
+<span class="text-label-lg font-label-lg text-on-surface">My edit</span>
+<span class="rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-label-sm text-on-primary-fixed">0:42</span>
+</div>
+<span class="text-body-sm font-body-sm text-on-surface-variant">Avg cut: <strong class="font-semibold text-on-surface">2.4s</strong></span>
+</div>
+<!-- Timeline Track -->
+<div class="relative h-14 bg-surface-container-low rounded DEFAULT overflow-hidden border border-outline-variant/60 flex items-center">
+<!-- Cut Blocks & Markers (2.4s avg spacing) -->
+<div class="h-full w-[12%] border-r-2 border-primary bg-surface-container/60"></div>
+<div class="h-full w-[14%] border-r-2 border-primary bg-surface-container-lowest/70"></div>
+<div class="h-full w-[18%] border-r-2 border-primary bg-surface-container/60"></div>
+<div class="h-full w-[16%] border-r-2 border-primary bg-surface-container-lowest/70"></div>
+<div class="h-full w-[22%] border-r-2 border-primary bg-surface-container/60"></div>
+<div class="h-full flex-1 bg-surface-container-lowest/70"></div>
+</div>
+</div>
+<!-- Bottom Strip: Similar breakout video -->
+<div class="space-y-2.5">
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+<div class="flex flex-wrap items-center gap-2">
+<span class="text-label-lg font-label-lg text-on-surface">Similar breakout video</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">"I tried living on $1 for 24 hours" by Maya Lin</span>
+</div>
+<div class="flex items-center gap-3 text-body-sm font-body-sm text-on-surface-variant">
+<span class="rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label-sm text-on-surface">104x normal views</span>
+<span>0:48</span>
+<span>Avg cut: <strong class="font-semibold text-on-surface">1.5s</strong></span>
+</div>
+</div>
+<!-- Timeline Track (1.5s avg spacing - denser cuts) -->
+<div class="relative h-14 bg-surface-container-low rounded DEFAULT overflow-hidden border border-outline-variant/60 flex items-center">
+<div class="h-full w-[6%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full w-[7%] border-r-2 border-on-surface bg-surface-container-lowest/70"></div>
+<div class="h-full w-[8%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full w-[7%] border-r-2 border-on-surface bg-surface-container-lowest/70"></div>
+<div class="h-full w-[9%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full w-[8%] border-r-2 border-on-surface bg-surface-container-lowest/70"></div>
+<div class="h-full w-[7%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full w-[9%] border-r-2 border-on-surface bg-surface-container-lowest/70"></div>
+<div class="h-full w-[8%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full w-[10%] border-r-2 border-on-surface bg-surface-container-lowest/70"></div>
+<div class="h-full w-[9%] border-r-2 border-on-surface bg-surface-container/60"></div>
+<div class="h-full flex-1 bg-surface-container-lowest/70"></div>
+</div>
+</div>
+</div>
+<!-- 3 Actionable Tips -->
+<div class="pt-2 border-t border-outline-variant/40 space-y-3">
+<h3 class="text-label-lg font-label-lg text-on-surface-variant">
+          What to try next
+        </h3>
+<div class="space-y-2.5">
+<!-- Tip 1 -->
+<div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded bg-surface-container-low">
+<span class="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-3 py-1 text-label-sm font-label-sm w-fit shrink-0">
+              Hook
+            </span>
+<p class="text-body-md font-body-md text-on-surface">
+              Trim the first 2 seconds before you start talking so viewers see the action right away.
+            </p>
+</div>
+<!-- Tip 2 -->
+<div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded bg-surface-container-low">
+<span class="inline-flex items-center justify-center rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface px-3 py-1 text-label-sm font-label-sm w-fit shrink-0">
+              Pacing
+            </span>
+<p class="text-body-md font-body-md text-on-surface">
+              Break up that long 9-second clip in the middle with a quick zoom or a B-roll shot.
+            </p>
+</div>
+<!-- Tip 3 -->
+<div class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded bg-surface-container-low">
+<span class="inline-flex items-center justify-center rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface px-3 py-1 text-label-sm font-label-sm w-fit shrink-0">
+              Ending
+            </span>
+<p class="text-body-md font-body-md text-on-surface">
+              Cut right after your final punchline instead of letting the camera linger for 3 seconds.
+            </p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Mobile BottomNavBar -->
+<nav aria-label="Mobile Navigation" class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 max-w-md w-fit bg-surface-container-lowest/90 dark:bg-inverse-surface/90 rounded-full border border-outline-variant dark:border-outline">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" data-icon="auto_awesome" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span class="text-label-sm font-label-sm mt-0.5">Ask</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" data-icon="smart_display" href="#">
+<span class="material-symbols-outlined">smart_display</span>
+<span class="text-label-sm font-label-sm mt-0.5">Videos</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container rounded-full px-5 py-2 active:scale-95 transition-all duration-150" data-icon="check_circle" href="#">
+<span class="material-symbols-outlined">check_circle</span>
+<span class="text-label-sm font-label-sm mt-0.5">Check mine</span>
+</a>
+</nav>
+<script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const browseBtn = document.getElementById('browse-btn');
+    const fileStatus = document.getElementById('file-status');
+    const linkForm = document.getElementById('link-form');
+    const shortsUrl = document.getElementById('shorts-url');
+
+    browseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    dropzone.addEventListener('click', () => {
+      fileInput.click();
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-primary', 'bg-surface-container-low');
+    });
+
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-primary', 'bg-surface-container-low');
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-primary', 'bg-surface-container-low');
+      if (e.dataTransfer.files.length > 0) {
+        fileStatus.textContent = 'Selected: ' + e.dataTransfer.files[0].name;
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) {
+        fileStatus.textContent = 'Selected: ' + fileInput.files[0].name;
+      }
+    });
+
+    linkForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (shortsUrl.value.trim()) {
+        document.getElementById('comparison-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  </script>
+</body></html>

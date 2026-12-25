@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ArchEnder — Answer</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface": "#f9f9fa",
+            "background": "#f9f9fa",
+            "on-primary-container": "#fffbff",
+            "surface-container-high": "#e8e8e9",
+            "on-primary": "#ffffff",
+            "on-secondary-container": "#741d1d",
+            "surface-container": "#eeeeef",
+            "surface-container-highest": "#e2e2e3",
+            "secondary-container": "#fe857f",
+            "secondary": "#a03e3b",
+            "on-tertiary-fixed-variant": "#005046",
+            "on-secondary-fixed-variant": "#812726",
+            "on-primary-fixed": "#410004",
+            "tertiary-fixed": "#7ef7e0",
+            "on-tertiary": "#ffffff",
+            "primary-fixed": "#ffdad7",
+            "primary-container": "#db3237",
+            "inverse-on-surface": "#f0f1f2",
+            "on-secondary": "#ffffff",
+            "secondary-fixed-dim": "#ffb3ae",
+            "surface-variant": "#e2e2e3",
+            "surface-tint": "#ba1724",
+            "error-container": "#ffdad6",
+            "tertiary": "#00685a",
+            "on-tertiary-fixed": "#00201b",
+            "on-error-container": "#93000a",
+            "surface-bright": "#f9f9fa",
+            "tertiary-container": "#008373",
+            "outline": "#8f6f6d",
+            "surface-container-lowest": "#ffffff",
+            "primary": "#b71422",
+            "on-primary-fixed-variant": "#930014",
+            "on-tertiary-container": "#f4fffb",
+            "secondary-fixed": "#ffdad7",
+            "on-surface-variant": "#5b403e",
+            "on-background": "#1a1c1d",
+            "on-error": "#ffffff",
+            "surface-dim": "#dadadb",
+            "on-surface": "#1a1c1d",
+            "tertiary-fixed-dim": "#60dac4",
+            "inverse-primary": "#ffb3ae",
+            "error": "#ba1a1a",
+            "inverse-surface": "#2f3132",
+            "surface-container-low": "#f3f3f4",
+            "outline-variant": "#e4beba",
+            "primary-fixed-dim": "#ffb3ae",
+            "on-secondary-fixed": "#410004"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "2.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "margin": "1.5rem",
+            "gutter": "1.25rem"
+          },
+          "fontFamily": {
+            "display-lg": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen pb-28 md:pb-16">
+<!-- TopNavBar -->
+<header class="bg-surface dark:bg-inverse-surface w-full">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 md:px-10 py-4">
+<a class="text-headline-md font-headline-md font-bold text-on-surface dark:text-inverse-on-surface tracking-tight" href="#">ArchEnder</a>
+<nav aria-label="Main navigation" class="hidden md:flex items-center gap-8">
+<a class="text-label-lg font-label-lg text-primary dark:text-inverse-primary font-bold active:scale-95 transition-all duration-150" href="#">Ask</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">Videos</a>
+<a class="text-label-lg font-label-lg text-on-surface-variant dark:text-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">Check mine</a>
+</nav>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="max-w-4xl mx-auto px-6 md:px-10 pt-space-md md:pt-space-lg space-y-space-lg">
+<!-- Layer 3: Floating Question Bar -->
+<section aria-label="Ask a question">
+<form class="flex items-center gap-3 bg-surface-container-lowest/90 border border-outline-variant rounded-full p-2 pl-5">
+<input aria-label="Your question" class="w-full bg-transparent border-none focus:ring-0 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant p-0" type="text" value="How fast should I cut a story video?"/>
+<button class="shrink-0 bg-primary text-on-primary text-label-lg font-label-lg rounded-full px-6 py-2.5 active:scale-95 transition-all duration-150" type="submit">Ask</button>
+</form>
+</section>
+<!-- Layer 2: Solid Reading Card (Answer) -->
+<section aria-label="Answer" class="bg-surface-container-lowest rounded-lg p-space-lg md:p-space-xl space-y-space-md">
+<p class="text-body-lg font-body-lg text-on-surface leading-relaxed">
+<span class="inline-flex items-center bg-primary text-on-primary text-label-md font-label-md rounded-full px-3 py-1 mr-2 align-middle">Proven</span>
+        Top storytellers change the visual frame every 1.5 to 2.2 seconds during the first ten seconds to lock in viewer attention.
+      </p>
+<p class="text-body-lg font-body-lg text-on-surface leading-relaxed">
+<span class="inline-flex items-center bg-primary text-on-primary text-label-md font-label-md rounded-full px-3 py-1 mr-2 align-middle">Proven</span>
+        Once the main conflict is clear, pacing slows down slightly to 3 seconds per shot so the audience can process the payoff.
+      </p>
+<p class="text-body-lg font-body-lg text-on-surface leading-relaxed">
+<span class="inline-flex items-center border border-dashed border-primary text-primary text-label-md font-label-md rounded-full px-3 py-1 mr-2 align-middle">Guess</span>
+        Cutting directly on a spoken verb rather than a pause makes the story feel twice as fast without rushing the narrator.
+      </p>
+</section>
+<!-- Layer 2: Video List Section -->
+<section aria-label="The videos behind it" class="space-y-space-md pt-space-sm">
+<h2 class="text-headline-md font-headline-md text-on-surface">The videos behind it</h2>
+<div class="space-y-space-md">
+<!-- Video Card 1 -->
+<article class="bg-surface-container-lowest rounded-lg p-space-lg flex flex-col sm:flex-row gap-space-lg items-start">
+<!-- 9:16 Graphic Thumbnail -->
+<div class="w-24 sm:w-28 aspect-[9/16] shrink-0 rounded bg-surface-container-high relative overflow-hidden flex flex-col justify-between p-3">
+<div class="w-8 h-8 rounded-full bg-primary/20"></div>
+<div class="space-y-1.5">
+<div class="w-full h-2 rounded-full bg-on-surface/15"></div>
+<div class="w-2/3 h-2 rounded-full bg-primary"></div>
+</div>
+</div>
+<!-- Video Details & Edit Strip -->
+<div class="flex-1 w-full space-y-space-md">
+<div class="flex flex-wrap items-start justify-between gap-2">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">I built a secret room behind my bookshelf</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Maya Lin</p>
+</div>
+<span class="inline-flex items-center bg-surface-container text-on-surface text-label-md font-label-md rounded-full px-3 py-1">104x normal views</span>
+</div>
+<!-- Edit Strip (Barcode) -->
+<div class="space-y-1.5">
+<div class="flex justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>0:00</span>
+<span>42 cuts</span>
+<span>0:58</span>
+</div>
+<div aria-label="Edit strip showing 42 cuts" class="w-full h-8 bg-surface-container rounded-sm px-2 flex items-center justify-between overflow-hidden">
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+</div>
+</div>
+</div>
+</article>
+<!-- Video Card 2 -->
+<article class="bg-surface-container-lowest rounded-lg p-space-lg flex flex-col sm:flex-row gap-space-lg items-start">
+<!-- 9:16 Graphic Thumbnail -->
+<div class="w-24 sm:w-28 aspect-[9/16] shrink-0 rounded bg-surface-container-high relative overflow-hidden flex flex-col justify-between p-3">
+<div class="w-full h-12 rounded-sm bg-on-surface/10"></div>
+<div class="flex gap-1.5">
+<div class="w-4 h-4 rounded-full bg-primary"></div>
+<div class="w-4 h-4 rounded-full bg-on-surface/20"></div>
+</div>
+</div>
+<!-- Video Details & Edit Strip -->
+<div class="flex-1 w-full space-y-space-md">
+<div class="flex flex-wrap items-start justify-between gap-2">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">The $5 thrift flip that paid for my camera</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Devon Brooks</p>
+</div>
+<span class="inline-flex items-center bg-surface-container text-on-surface text-label-md font-label-md rounded-full px-3 py-1">68x normal views</span>
+</div>
+<!-- Edit Strip (Barcode) -->
+<div class="space-y-1.5">
+<div class="flex justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>0:00</span>
+<span>31 cuts</span>
+<span>0:49</span>
+</div>
+<div aria-label="Edit strip showing 31 cuts" class="w-full h-8 bg-surface-container rounded-sm px-2 flex items-center justify-between overflow-hidden">
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+</div>
+</div>
+</div>
+</article>
+<!-- Video Card 3 -->
+<article class="bg-surface-container-lowest rounded-lg p-space-lg flex flex-col sm:flex-row gap-space-lg items-start">
+<!-- 9:16 Graphic Thumbnail -->
+<div class="w-24 sm:w-28 aspect-[9/16] shrink-0 rounded bg-surface-container-high relative overflow-hidden flex flex-col justify-between p-3">
+<div class="w-6 h-12 rounded-full bg-primary/25 self-end"></div>
+<div class="space-y-1.5">
+<div class="w-full h-2 rounded-full bg-on-surface/15"></div>
+<div class="w-1/2 h-2 rounded-full bg-on-surface/15"></div>
+</div>
+</div>
+<!-- Video Details & Edit Strip -->
+<div class="flex-1 w-full space-y-space-md">
+<div class="flex flex-wrap items-start justify-between gap-2">
+<div>
+<h3 class="text-headline-sm font-headline-sm text-on-surface">Why I quit posting daily for 30 days</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">Sora Takahashi</p>
+</div>
+<span class="inline-flex items-center bg-surface-container text-on-surface text-label-md font-label-md rounded-full px-3 py-1">47x normal views</span>
+</div>
+<!-- Edit Strip (Barcode) -->
+<div class="space-y-1.5">
+<div class="flex justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>0:00</span>
+<span>24 cuts</span>
+<span>0:54</span>
+</div>
+<div aria-label="Edit strip showing 24 cuts" class="w-full h-8 bg-surface-container rounded-sm px-2 flex items-center justify-between overflow-hidden">
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-primary"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+<span class="w-0.5 h-5 bg-on-surface"></span>
+</div>
+</div>
+</div>
+</article>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav aria-label="Bottom navigation" class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 max-w-md w-fit bg-surface-container-lowest/90 dark:bg-inverse-surface/90 rounded-full border border-outline-variant dark:border-outline">
+<a class="flex flex-col items-center justify-center bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container rounded-full px-5 py-2 active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+<span class="text-label-sm font-label-sm mt-0.5">Ask</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">smart_display</span>
+<span class="text-label-sm font-label-sm mt-0.5">Videos</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-5 py-2 rounded-full hover:bg-surface-container dark:hover:bg-surface-variant hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">check_circle</span>
+<span class="text-label-sm font-label-sm mt-0.5">Check mine</span>
+</a>
+</nav>
+</body></html>

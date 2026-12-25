@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Connect AI — ArchEnder</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#60dac4",
+            "primary-container": "#db3237",
+            "on-tertiary-fixed": "#00201b",
+            "inverse-surface": "#2f3132",
+            "surface-bright": "#f9f9fa",
+            "background": "#f9f9fa",
+            "on-secondary-container": "#741d1d",
+            "surface-variant": "#e2e2e3",
+            "primary": "#b71422",
+            "on-primary-container": "#fffbff",
+            "surface-dim": "#dadadb",
+            "on-error-container": "#93000a",
+            "surface": "#f9f9fa",
+            "outline-variant": "#e4beba",
+            "primary-fixed-dim": "#ffb3ae",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed-variant": "#930014",
+            "surface-container-low": "#f3f3f4",
+            "on-error": "#ffffff",
+            "secondary-container": "#fe857f",
+            "on-tertiary-container": "#f4fffb",
+            "on-primary-fixed": "#410004",
+            "error-container": "#ffdad6",
+            "on-background": "#1a1c1d",
+            "on-surface": "#1a1c1d",
+            "secondary": "#a03e3b",
+            "on-surface-variant": "#5b403e",
+            "surface-container-high": "#e8e8e9",
+            "tertiary-container": "#008373",
+            "surface-container": "#eeeeef",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "primary-fixed": "#ffdad7",
+            "tertiary-fixed": "#7ef7e0",
+            "on-tertiary-fixed-variant": "#005046",
+            "tertiary": "#00685a",
+            "secondary-fixed": "#ffdad7",
+            "secondary-fixed-dim": "#ffb3ae",
+            "inverse-primary": "#ffb3ae",
+            "on-secondary-fixed-variant": "#812726",
+            "on-primary": "#ffffff",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#ba1724",
+            "surface-container-highest": "#e2e2e3",
+            "on-secondary-fixed": "#410004",
+            "outline": "#8f6f6d",
+            "inverse-on-surface": "#f0f1f2"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "2.5rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "gutter": "1.25rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-lg": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-sm": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- TopNavBar -->
+<header class="bg-surface w-full">
+<nav class="flex justify-between items-center w-full max-w-7xl mx-auto px-6 md:px-10 py-4">
+<a class="font-headline-md text-headline-md font-bold tracking-tight text-on-surface" href="#">ArchEnder</a>
+<div class="hidden md:flex items-center gap-8">
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-150" href="#">Ask</a>
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-150" href="#">Videos</a>
+<a class="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-150" href="#">Check mine</a>
+</div>
+</nav>
+</header>
+<!-- Main Content: Centered Connect AI Reading Card -->
+<main class="flex-1 flex items-center justify-center px-6 py-10 pb-28 md:pb-12">
+<section class="w-full max-w-lg bg-surface-container-lowest rounded-lg p-8 md:p-10">
+<div class="space-y-6">
+<div class="space-y-2">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-surface">Connect AI</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Add your key to start asking how Shorts are made.</p>
+</div>
+<form class="space-y-5" id="connect-ai-form" onsubmit="return false;">
+<div class="space-y-2">
+<div class="flex items-center justify-between">
+<label class="font-label-lg text-label-lg text-on-surface" for="ai-key-input">Hack Club AI key</label>
+<a class="font-label-lg text-label-lg text-primary hover:underline" href="https://ai.hackclub.com" rel="noopener noreferrer" target="_blank">Get a key</a>
+</div>
+<div class="relative">
+<input autocomplete="off" class="w-full rounded bg-surface-container-lowest border border-outline-variant px-4 py-3.5 pr-12 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors" id="ai-key-input" placeholder="hc-ai-••••••••••••••••" type="password"/>
+<button aria-label="Toggle key visibility" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-on-surface-variant hover:text-on-surface transition-colors" id="toggle-visibility" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="visibility">visibility</span>
+</button>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">$3.00 of free AI each day. Resets at midnight UTC.</p>
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+<button class="flex-1 rounded-full bg-primary text-on-primary font-label-lg text-label-lg px-6 py-3.5 active:scale-95 transition-all duration-150" id="save-key-btn" type="submit">
+              Save key
+            </button>
+<button class="rounded-full bg-surface-container-lowest/90 border border-outline-variant text-on-surface font-label-lg text-label-lg px-6 py-3.5 hover:bg-surface-container active:scale-95 transition-all duration-150" id="forget-key-btn" type="button">
+              Forget my key
+            </button>
+</div>
+</form>
+<div class="hidden rounded bg-surface-container-low px-4 py-3 font-body-sm text-body-sm text-on-surface" id="status-message"></div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar (Mobile) -->
+<nav class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 p-2 max-w-md w-fit bg-surface-container-lowest/90 rounded-full border border-outline-variant">
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-2 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="auto_awesome">auto_awesome</span>
+<span class="font-label-sm text-label-sm mt-0.5">Ask</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-2 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="smart_display">smart_display</span>
+<span class="font-label-sm text-label-sm mt-0.5">Videos</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-2 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[22px]" data-icon="check_circle">check_circle</span>
+<span class="font-label-sm text-label-sm mt-0.5">Check mine</span>
+</a>
+</nav>
+<script>
+    const keyInput = document.getElementById('ai-key-input');
+    const toggleBtn = document.getElementById('toggle-visibility');
+    const toggleIcon = toggleBtn.querySelector('.material-symbols-outlined');
+    const saveBtn = document.getElementById('save-key-btn');
+    const forgetBtn = document.getElementById('forget-key-btn');
+    const statusMsg = document.getElementById('status-message');
+
+    toggleBtn.addEventListener('click', () => {
+      const isPassword = keyInput.type === 'password';
+      keyInput.type = isPassword ? 'text' : 'password';
+      toggleIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+    });
+
+    function showStatus(text) {
+      statusMsg.textContent = text;
+      statusMsg.classList.remove('hidden');
+    }
+
+    saveBtn.addEventListener('click', () => {
+      const val = keyInput.value.trim();
+      if (!val) {
+        showStatus('Enter a Hack Club AI key first.');
+        return;
+      }
+      showStatus('Key saved on this device.');
+    });
+
+    forgetBtn.addEventListener('click', () => {
+      keyInput.value = '';
+      showStatus('Key removed from this device.');
+    });
+  </script>
+</body></html>
