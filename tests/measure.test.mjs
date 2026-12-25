@@ -56,6 +56,32 @@ test("a fade of a third of a second is one cut", () => {
   assert.equal(cuts.length, 1);
   assert.ok(cuts[0] >= 10 && cuts[0] <= 12, String(cuts));
 });
+// Shots in which the camera drifts, as in a real video.
+const drifting = (n, from) => Array.from({ length: 10 }, (_, i) => scene(n, { move: (from + i) * 3 }));
+// The top of one picture over the bottom of another.
+const over = (top, bottom) => top.map((v, i) => (i < WIDE * (TALL / 2) * 4 ? v : bottom[i]));
+
+test("something that covers half the picture but brings no new colours is not a cut", () => {
+  const upsideDown = paint((x, y) => A.slice(((TALL / 2 - 1 - y) * WIDE + x) * 4).subarray(0, 3));
+  const inset = over(upsideDown, A);
+  assert.ok(changed(A, inset) > 0.35, "the test picture has to look like a cut at first");
+  assert.deepEqual(findCuts([...hold(A, 10), ...hold(inset, 10)]), []);
+});
+test("a cut that changes half the picture is found when it brings new colours", () => {
+  const night = scene(7).map((v, i) => (i % 4 === 2 ? 40 + v * 0.3 : i % 4 === 3 ? v : v * 0.2));
+  assert.deepEqual(findCuts([...hold(A, 10), ...hold(over(night, A), 10)]), [10]);
+});
+test("a cut that falls on two steps, with a half-way picture between, is found", () => {
+  const frames = [...drifting(1, 0), ...drifting(2, 10)];
+  const half = over(frames[10], frames[9]);
+  assert.ok(Math.min(changed(frames[9], half), changed(half, frames[10])) > 0.35, "both steps have to be big");
+  assert.deepEqual(findCuts(frames, { 10: [frames[9], half] }), [10]);
+});
+test("a light that comes on in two steps is not a cut", () => {
+  const frames = [...hold(scene(1, { light: 0.3 }), 10), ...hold(A, 10)], half = scene(1, { light: 0.6 });
+  assert.ok(Math.min(changed(frames[9], half), changed(half, frames[10])) > 0.35, "both steps have to be big");
+  assert.deepEqual(findCuts(frames, { 10: [frames[9], half] }), []);
+});
 test("the four numbers", () => {
   assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5 });
   assert.deepEqual(features({ seconds: 31.4, cuts: [] }), { length: 31.4, gap: 31.4, first_change: 31.4, longest_still: 31.4 });
