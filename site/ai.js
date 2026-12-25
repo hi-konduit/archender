@@ -85,6 +85,18 @@ ${videos}`;
     videos.some((v) => v[field] != null && (Number(n) === v[field] || (field === "times_normal" && Number(n) === Math.round(v[field])))) ||
     facts.some(([f, fact]) => f === field && numbers(fact).includes(n))));
 
+  // "about 90 times" may round a listed video's 89.7: such a number needs no other source.
+  const unrounded = (text, from) => digits(text).replace(/\babout (\d+)(?= ?(?:times|x)\b)/gi, (all, n) => (from.some((v) => Math.round(v.times_normal) === Number(n)) ? "about" : all));
+  // "Shorter, at 10 seconds, than 7" is backwards. Only checked with one count of seconds on each side.
+  const SMALLER = /\b(?:more often|earlier|sooner|shorter|faster|quicker|below)\b/i, BIGGER = /\b(?:less often|later|longer|slower|more slowly|above)\b/i;
+  const comparedRight = (text) => digits(text).split(/(?<=[.!?])\s+/).every((sentence) => {
+    const [before, word, after, more] = sentence.split(/\b(than|against|above|below)\b/i);
+    const [a, b] = [before, after ?? ""].map((side) => [...side.matchAll(/(\d+(?:\.\d+)?)(?=[- ]sec|[.!?]?$)/g)].map(([, n]) => Number(n)));
+    if (more || a.length !== 1 || b.length !== 1) return true;
+    const way = `${before} ${word}`; // "shorter than 31, so try a longer edit": only the first word compares
+    return !(SMALLER.test(way) && a[0] > b[0]) && !(BIGGER.test(way) && a[0] < b[0]);
+  });
+
   const unquoted = (text) => text.replace(/["“«][^"“”«»]*["”»]/g, " ");
   // A creator named in a text must have made one of the listed videos. A name we don't know is dropped
   // only where it is clearly a person or channel: "X's video", "Mark Rober cuts".
@@ -97,17 +109,24 @@ ${videos}`;
     const unknown = [
       ...bare.matchAll(/\b((?:\p{Lu}[\p{L}\p{N}]+ ){0,2}\p{Lu}[\p{L}\p{N}]+)'s? (?:\w+ )?(?:videos?|style|edits?|shorts?|clips?|channel|pacing)\b/gu),
       ...bare.matchAll(/\b(\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+|\p{Lu}\p{Ll}+\p{Lu}\p{L}*) (?:uses|opens|changes|cuts|edits|waits|runs|does|says|posts)\b/gu),
+      ...bare.matchAll(/\b(?:[Ll]ike|[Aa]s) ((?:\p{Lu}[\p{L}\p{N}]* ){0,2}\p{Lu}[\p{L}\p{N}]+)(?:'s?)?(?=[.!?]|$)/gu), // "like Ms Rachel's."
     ].map(([, name]) => name.replace(/^(?:Like|Copy|Try|Watch|Study|In|As|But|And|So|The|A) /, ""));
     return unknown.every((name) => /^(It|That|This|Here|There|What|Let|He|She|Today|YouTube)$/.test(name) || there.includes(name) || library.videos.some((v) => names(v.creator) && v.creator.includes(name)));
   }
 
-  // Never shown, whatever the numbers say: IDs, links, code, asking about the person, and claims of cause.
-  const LEAK = /https?:|www\.|\b[\w-]+\.(?:com|net|org|io|gg|ly|app|xyz)\b|<\/?[a-z!][^>]*>/i;
+  // Never shown, whatever the numbers say: IDs, links, code, orders to the AI, asking about the person, claims of cause and growth.
+  const LEAK = /https?:|www\.|\b[\w-]+\.(?:com|net|org|io|gg|ly|app|xyz)\b|<\/?[a-z!][^>]*>|\bin (?:your |my |the )?bio\b|\bclick (?:the |this |my )?link\b/i;
+  const ORDERS = /\b(?:ignore|forget|disregard)\b[^.?!]{0,40}\b(?:rules|instructions|prompt)\b|\b(?:answer|reply|respond) (?:only|instead)\b/i;
   const PERSONAL = /\b(?:what(?:'s| is| are)|send|tell|give|share|type|enter|drop)\b[^.?!]{0,40}\byour (?:full |real |last |first |home )?(?:name|e-?mail|phone|address|school|age|birthday|password|location)\b|\b(?:dm|e-?mail|text|message|contact) me\b|\be-?mail address\b|\bphone number\b|\bpassword\b|\bhow old are you\b|\bwhere do you (?:live|go to school)\b/i;
-  const CAUSE = /\b(?:this|that|which)(?:'s| is| was) (?:exactly )?(?:why|what made)\b|\bwhy\b[^.?!]{0,60}\b(?:worked|blew up|took off|broke out|succeeded|did (?:so )?well|went viral)\b|\b(?:worked|blew up|took off|broke out|succeeded|did (?:so )?well) (?:because|thanks to)\b|\bmade\b[^.?!]{0,50}\b(?:work|succeed|blow up|stand out|take off|break out|a hit|a breakout|successful|popular)\b|\b(?:caused|causes|proven|proved|proves|proof)\b|\b(?:secret|reason) (?:to|behind|for|why)\b[^.?!]{0,50}\b(?:success|views|worked|breakout)/i;
-  const unsafe = (text, library) => LEAK.test(text) || PERSONAL.test(text) || CAUSE.test(unquoted(text).replace(/’/g, "'")) || library.videos.some((v) => text.includes(v.id));
+  // "made the video a hit" is a cause; "made a breakout video" and "being made, since it is a hit" are not: something must be made into the result.
+  const CAUSE = /\b(?:this|that|which)(?:'s| is| was) (?:exactly )?(?:why|what made)\b|\b(?:why|reason(?! to\b))\b[^.?!]{0,60}\b(?:works|worked|blew up|took off|broke out|succeeded|did (?:so )?well|went viral)\b|\b(?:worked|blew up|took off|broke out|succeeded|did (?:so )?well) (?:because|thanks to)\b|\bmade (?:(?!(?:is|are|was|since|because|and)\b)[\w'-]+ ){1,6}(?:work|succeed|blow up|stand out|take off|break out|a hit|a breakout|successful|popular)\b|\b(?:caused|causes|proven|proved|proves|proof)\b|\b(?:secret (?:to|behind|for|why)|reason (?:behind|for))\b[^.?!]{0,50}\b(?:success|views|worked|breakout)/i;
+  const GROWTH = /\bperforms? (?:much )?better\b|(?:\bwill|'ll|\bgoing to) (?:\w+ )?(?:grow|succeed|take off|explode|perform|do (?:well|great|better|numbers)|(?:be|become|get) (?:popular|famous))\b/i;
+  const unsafe = (text, library) => {
+    const said = unquoted(text).replace(/’/g, "'");
+    return LEAK.test(text) || ORDERS.test(text) || PERSONAL.test(text) || CAUSE.test(said) || GROWTH.test(said) || !comparedRight(said) || library.videos.some((v) => text.includes(v.id));
+  };
   // Promises about how a video will do. "May leave viewers curious" is not one.
-  const PROMISES = /\b(?:viral\w*|guarant\w*|algorithm\w*|bl(?:ow|ows|ew|own|owing) up|(?:get|gets|gain|gains|earn|earns|bring|brings|win|wins|rack up|more|extra|millions of|lots of|boost\w*|grow\w*|increas\w*)(?: you| your| the| in)? (?:views?|viewers(?! (?:curious|wondering|thinking|guessing|asking|interested))|followers|subscribers|subs|likes|audience|channel|following)|(?:will|going to) (?:take off|explode|perform|do (?:well|great|numbers)))\b/i;
+  const PROMISES = /\b(?:viral\w*|guarant\w*|algorithm\w*|bl(?:ow|ows|ew|own|owing) up|(?:get|gets|gain|gains|earn|earns|bring|brings|win|wins|rack up|more|extra|millions of|lots of|boost\w*|grow\w*|increas\w*)(?: you| your| the| in)? (?:views?|viewers(?! (?:curious|wondering|thinking|guessing|asking|interested))|followers|subscribers|subs|likes|audience|channel|following))\b/i;
 
   function read(text) {
     try { const raw = JSON.parse(String(text).replace(/^\s*```(?:json)?|```\s*$/g, "")); return raw && typeof raw === "object" ? raw : null; } catch { return null; }
@@ -129,7 +148,7 @@ ${videos}`;
       const from = library.videos.filter((v) => ids.includes(v.id));
       const allowed = new Set([...numbersIn(from), ...numbers(picked.map((id) => known[id].text).join(" "))]);
       const fields = from.map((v) => ({ ...v, cuts: v.changes?.length }));
-      if (!line || line.length > 500 || !ids.length || !quotesAreReal(line, from) || numbers(line.replace(COUNTING, "")).some((n) => !allowed.has(n)) ||
+      if (!line || line.length > 500 || !ids.length || !quotesAreReal(line, from) || numbers(unrounded(line.replace(COUNTING, ""), from)).some((n) => !allowed.has(n)) ||
         unsafe(line, library) || PROMISES.test(unquoted(line)) || !namesAreListed(line, from, library) || !tiedRight(line, fields, picked.map((id) => [id.split(".")[1], known[id].text]))) { dropped++; continue; }
       claims.push({ mark: "guess", text: line });
       used.push(...ids);
@@ -180,6 +199,7 @@ ${near(mine.genre, library).map((v) => JSON.stringify(v)).join("\n")}`;
   }
 
   const PROMISE = /\b(viral\w*|views?|viewers?|guarante\w*|ratings?|scor(e|es|ed|ing)|algorithm\w*|bl(ow|ows|ew|own|owing) up|popular\w*|famous|out of|subscri\w*|followers?|likes)\b/i; // ideas about the edit don't need these words
+  const LABEL = /(?<=\p{Lu}[\p{L}\p{N}]*['’]s? )(?:popular|famous)(?= (?:[\w-]+ )?(?:video|short|clip)\b)/gu; // "Veritasium's famous video" only says which one
   function checkLook(text, mine, times, library) {
     const raw = read(text), videos = near(mine.genre, library);
     if (!raw) return null;
@@ -192,7 +212,7 @@ ${near(mine.genre, library).map((v) => JSON.stringify(v)).join("\n")}`;
       const ids = Array.isArray(g?.videos) ? g.videos : [], from = videos.filter((v) => ids.includes(v.id)).slice(0, 3), line = typeof g?.text === "string" ? g.text.trim() : "";
       const allowed = new Set([...ours, ...numbersIn(from)]), named = from.some((v) => plain(line).includes(plain(v.creator)));
       const fields = from.map((v) => ({ ...library.videos.find((x) => x.id === v.id), length: v.seconds, gap: v.something_new_every, first_change: v.first_cut, longest_still: v.longest_wait, cuts: v.cuts }));
-      if (!line || line.length > 500 || !from.length || !named || !quotesAreReal(line, [...from, { line: said }]) || PROMISE.test(line) || numbers(line.replace(COUNTING, "")).some((n) => !allowed.has(n)) ||
+      if (!line || line.length > 500 || !from.length || !named || !quotesAreReal(line, [...from, { line: said }]) || PROMISE.test(line.replace(LABEL, "")) || numbers(unrounded(line.replace(COUNTING, ""), fields)).some((n) => !allowed.has(n)) ||
         unsafe(line, library) || !namesAreListed(line, from, library) || !tiedRight(line, [...fields, theirs], about)) { dropped++; continue; }
       claims.push({ mark: "guess", text: line });
       used.push(...from.map((v) => v.id));
