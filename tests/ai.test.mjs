@@ -27,3 +27,31 @@ test("the prompt holds every video and fits the size limit", () => {
   assert.ok(L.videos.every((x) => s.includes(x.id)) && s.length < 90_000, String(s.length));
   assert.ok(!/undefined|NaN/.test(s));
 });
+
+const of = (creator) => L.videos.find((x) => x.creator === creator).id;
+const kept = (text, creator) => Boolean(reply({ guesses: [{ text, videos: [of(creator)] }] }));
+test("a name must belong to a listed video", () => {
+  for (const text of ["Kip Stories' video may help.", "PewDiePie's edits may help.", "Linus Tech Tips cuts often, so that may help."]) assert.equal(kept(text, "Plotlight"), false, text);
+  assert.ok(kept("Gelo Stories' In This Town video may be a model.", "Gelo Stories"));
+  assert.ok(kept("A Santa's Naughty List style hook could work.", "Kawaii Slime Company"));
+});
+test("a number tied to a thing must be that thing's number", () => {
+  assert.ok(kept("Plotlight's video runs 147 seconds and changes every 2.1 seconds, which may help.", "Plotlight"));
+  for (const text of ["It runs 2.1 seconds, which may help.", "It changes every 147 seconds, which may help.", "It has 147 cuts, so you could cut more.", "Its first line has 147 words, so go long."]) assert.equal(kept(text, "Plotlight"), false, text);
+});
+test("no promises, causes, IDs, links, code or personal questions", () => {
+  for (const text of ["This could get you more views.", "That's why it worked.", "The bell made the video stand out.", "See mysite.com for more.", "<b>Cut</b> often.", `Watch ${of("Plotlight")} again.`, "How old are you?"]) assert.equal(kept(text, "Plotlight"), false, text);
+  for (const text of ["A bell that never rings may leave viewers curious.", "A locked door may get viewers wondering."]) assert.ok(kept(text, "Plotlight"), text);
+});
+test("counting words for things to do are fine, wrong numbers in words are not", () => {
+  assert.ok(kept("You could make two or three versions and try both.", "Plotlight"));
+  for (const text of ["It runs twenty-five seconds, so keep it short.", "Wait half a minute, which may help.", "Add a dozen cuts."]) assert.equal(kept(text, "Kiki Quesada"), false, text);
+});
+test("Check mine may quote the person's own first line", async () => {
+  await import("../site/measure.js"); await import("../site/check.js");
+  const [id] = Object.keys(L.measured.videos), x = L.videos.find((y) => y.id === id);
+  const mine = { genre: x.genre, line: "My cat hates Mondays.", now: { length: 20, gap: 2, first_change: 1, longest_still: 4 }, cuts: [1, 3], claims: [] };
+  const look = (text) => globalThis.AI.checkLook(JSON.stringify({ guesses: [{ text, videos: [id] }] }), mine, [], L).claims.length;
+  assert.equal(look(`Your line "My cat hates Mondays." may work, and ${x.creator} could be a model.`), 1);
+  assert.equal(look(`Your line "My dog hates Mondays." may work, and ${x.creator} could be a model.`), 0);
+});
