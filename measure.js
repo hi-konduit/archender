@@ -12,7 +12,9 @@
   const SUSPECT = 0.35; // share of the picture that has to change before a moment gets a closer look
   const ALONE = 0.2; // how much more a cut changes than the steps next to it. Fast movement changes every step.
   const RELIT = 0.3; // share of the changed pieces that keep their pattern when only the light changes
-  const NEWS = 0.65; // share of new pieces plus share of new colours that a cut needs
+  const NEWS = 0.8; // share of new pieces plus share of new colours that shows a new shot by itself
+  const LINE = 55; // colour difference between neighbouring pixels that counts as an outline
+  const STAYED = 0.8; // share of outlines left in place, above which the shot is the same one
   const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
@@ -98,6 +100,33 @@
     return count.reduce((sum, n) => sum + Math.abs(n), 0) / (2 * WIDE * TALL);
   }
 
+  // Where the outlines are: the pixels that differ clearly from the one to the right or below.
+  function outlines(p) {
+    const on = new Uint8Array(WIDE * TALL);
+    const step = (i, j) => Math.abs(p[i] - p[j]) + Math.abs(p[i + 1] - p[j + 1]) + Math.abs(p[i + 2] - p[j + 2]);
+    for (let y = 0; y < TALL - 1; y++) for (let x = 0; x < WIDE - 1; x++) {
+      const i = (y * WIDE + x) * 4;
+      on[y * WIDE + x] = step(i, i + 4) > LINE || step(i, i + WIDE * 4) > LINE;
+    }
+    return on;
+  }
+
+  // How many outlines are still in their place, give or take a pixel. Asked both ways, and the lower answer counts.
+  // A hand or a box that comes close leaves most of them. A new drawing on the same background does not.
+  function stayed(a, b) {
+    const one = outlines(a), two = outlines(b), near = [-WIDE - 1, -WIDE, -WIDE + 1, -1, 0, 1, WIDE - 1, WIDE, WIDE + 1];
+    const share = (from, to) => {
+      let all = 0, found = 0;
+      from.forEach((on, i) => {
+        if (!on) return;
+        all++;
+        if (near.some((n) => to[i + n])) found++;
+      });
+      return all ? found / all : 1;
+    };
+    return Math.min(share(one, two), share(two, one));
+  }
+
   // A fade: within half a second the picture turns into another one, and every picture on the way is a mix of the two.
   // A light that goes on or off looks the same, but keeps the pattern of the picture.
   function fades(frames, i) {
@@ -117,9 +146,10 @@
     }
     for (const i of look) {
       const at = parts[i].indexOf(Math.max(...parts[i]));
-      // A cut in one step has to bring enough that is new: much of the picture, or other colours from before to after.
+      const before = frames[i - 1], after = frames[i + 1] || frames[i];
+      // A cut in one step has to bring a new shot: much that is new and in other colours, or outlines in other places.
       const one = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1])
-        && parts[i][at] + recoloured(frames[i - 1], frames[i + 1] || frames[i]) >= NEWS;
+        && (parts[i][at] + recoloured(before, after) >= NEWS || stayed(before, after) < STAYED);
       const line = [...(parts[i - 1]?.slice(1) || [0, 0]), ...parts[i], ...(parts[i + 1]?.slice(0, 2) || [0, 0])];
       const cut = one || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
       if (!cut && !fades(frames, i)) continue;
