@@ -90,6 +90,17 @@ test("a new drawing on the same background is a cut", () => {
   assert.ok(changed(one, two) < 0.7, "the test picture has to stay mostly background");
   assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
 });
+// Two shots in the same street: the bricks above stay, what stands below is new. low: how many of the lower rows are new.
+const street = (n, low = 32) => paint((x, y) => {
+  if (y < 32) return x % 6 < 2 || y % 8 < 2 ? [40, 40, 40] : [150, 120, 100];
+  return [0, 1, 2].map((c) => 32 + 0.75 * smooth(x, y, c, y < 32 + low ? n : 1));
+});
+test("two shots in the same place are a cut when all is still around it, but not during movement", () => {
+  const [one, two] = [street(1), street(4)];
+  assert.ok(changed(one, two) >= 0.35 && changed(one, two) < 0.6, "the test picture has to change about half");
+  assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
+  assert.deepEqual(findCuts([...hold(one, 8), street(4, 16), one, two, ...hold(two, 8)]), []);
+});
 test("the four numbers", () => {
   assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5 });
   assert.deepEqual(features({ seconds: 31.4, cuts: [] }), { length: 31.4, gap: 31.4, first_change: 31.4, longest_still: 31.4 });

@@ -54,7 +54,7 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Gemini wrote the notes in several chats, and some notes have more detail than others. That can change the number of cuts it lists.
 - Talking speed is known for 32 videos, and for no story videos.
 - Nobody has checked the music notes.
-- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 659 and added 16 that were not there. On 12 of those that were kept apart until the end it found 176 of 179 and added none. Small jumps in the same place were not counted as right or wrong.
+- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 18 that were not there. On 12 of those that were kept apart until the end it found 176 of 179 and added none. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 563 of 602 planned cuts. Most of the ones it misses are between two similar shots in the same place.
 - Check mine has no numbers for 3 famous videos, because they could not be downloaded. It does not use famous videos in its claims.
 
 ## Change it
