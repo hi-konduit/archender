@@ -42,7 +42,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 3. `tools/build.py` counts the edits, compares breakouts with normal videos and flops, and writes `site/library.js`.
 4. `site/engine.js` matches a question to those counts. This part uses no AI.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
-6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
+6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 59 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
 7. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
 
 A difference is called a weak hint only if shuffling the videos gives one that big less than 5 times in 100. Even then it is marked "Guess".
@@ -54,7 +54,7 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Gemini wrote the notes in several chats, and some notes have more detail than others. That can change the number of cuts it lists.
 - Talking speed is known for 32 videos, and for no story videos.
 - Nobody has checked the music notes.
-- Check mine can miss cuts: slow fades, slides, changing drawings and small jumps. Very fast movement can look like a cut. In 8 videos checked by eye it found 107 cuts correctly, missed about 12 and added 1 to 5. Explainers were the least exact.
+- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 659 and added 16 that were not there. On 12 of those that were kept apart until the end it found 176 of 179 and added none. Small jumps in the same place were not counted as right or wrong.
 - Check mine has no numbers for 3 famous videos, because they could not be downloaded. It does not use famous videos in its claims.
 
 ## Change it
