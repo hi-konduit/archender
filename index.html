@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArchEnder: ask what makes Shorts work</title>
+<meta name="description" content="Ask how popular YouTube Shorts are made. Get a short answer with the videos behind it.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="#"><img src="icon.svg" width="30" height="30" alt="">ArchEnder</a>
+</header>
+<nav class="glass" aria-label="Main">
+  <a href="#" data-page="ask">Ask</a>
+  <a href="#library" data-page="library">Videos</a>
+  <a href="#check" data-page="check">Check mine</a>
+  <a href="#connect" data-page="connect">Connect AI</a>
+</nav>
+<main>
+  <section id="ask">
+    <div id="hello">
+      <h1>How are good Shorts made?</h1>
+      <p class="lead">Ask about pacing, openings, captions, sound or endings. Every answer shows the videos behind it.</p>
+    </div>
+    <form id="form" class="glass" role="search">
+      <label class="hidden" for="q">Your question</label>
+      <input id="q" name="q" autocomplete="off" maxlength="300" placeholder="How fast should I cut a story video?">
+      <button class="go">Ask</button>
+    </form>
+    <div id="examples" class="examples"></div>
+  </section>
+  <section id="answer" aria-live="polite" hidden></section>
+  <section id="library" hidden></section>
+  <section id="video" hidden></section>
+  <section id="check" hidden></section>
+  <section id="connect" hidden></section>
+</main>
+<footer>
+  <details>
+    <summary>Where the answers come from</summary>
+    <p><b>The videos.</b> 60 YouTube Shorts: 20 story, 20 small business, 20 explainers. Each genre has 5 breakouts (10 or more times the creator's normal views), 5 from famous creators, 5 normal ones and 5 flops (under a third of normal).</p>
+    <p><b>Proven</b> means counted from these videos. Gemini watched each one without seeing its views, and wrote down every change with its time. Times are good to about 1 second, and very fast cuts can be missed. Talking speed comes from YouTube's captions, for 32 videos.</p>
+    <p><b>Guess</b> means what the numbers may mean. 60 videos can't prove why something got popular.</p>
+    <p><b>Answers with AI.</b> If you connect a Hack Club AI key, the AI picks which counted facts fit your question and writes the guesses. It can't write a "Proven" line. A guess with a number we can't find in the videos is thrown away.</p>
+    <p><b>Check mine.</b> Your browser looks at small pictures from your video, at least 10 a second, and finds the cuts. The library videos we could get were measured by the same code. Your video is not uploaded. Only if you ask the AI for ideas, small still pictures from it go to Hack Club AI.</p>
+    <p>"The others" are the normal videos and the flops. Famous creators are left out, because they get views anyway.</p>
+  </details>
+</footer>
+<script src="library.js"></script>
+<script src="engine.js"></script>
+<script src="measure.js"></script>
+<script src="check.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+<script src="glass.js"></script>
+</body>
+</html>
