@@ -12,6 +12,7 @@
   const SUSPECT = 0.35; // share of the picture that has to change before a moment gets a closer look
   const ALONE = 0.2; // how much more a cut changes than the steps next to it. Fast movement changes every step.
   const RELIT = 0.3; // share of the changed pieces that keep their pattern when only the light changes
+  const NEWS = 0.65; // share of new pieces plus share of new colours that a cut needs
   const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
@@ -80,6 +81,23 @@
     return most >= SUSPECT && (most - Math.max(...sides) >= ALONE || (most >= 0.7 && most - Math.min(...sides) >= 0.5));
   }
 
+  // Some cuts fall on two steps, because the picture in between shows a bit of both shots or the camera is already moving.
+  // Then two big steps stand out together, with quieter ones before and after.
+  // line: seven steps, two before this moment, its own three and two after it. pictures: the ones from its first step on.
+  // The pair may be two of its own steps, or its last one and the next.
+  const split = (line, pictures) => [0, 1, 2].some((k) => {
+    const [before, one, two, after] = line.slice(k + 1, k + 5), low = Math.min(one, two);
+    return low >= SUSPECT && low - Math.max(before, after) >= ALONE && !relit(pictures[k], pictures[k + 2]);
+  });
+
+  // How much of the colour is new, from 0 to 1. Where things are does not matter, only how much there is of each of 64 colours.
+  // A hand or a box that comes close covers much of the picture, but the room keeps its colours. A new shot mostly brings its own.
+  function recoloured(a, b) {
+    const count = new Int32Array(64), colour = (p, i) => (p[i] >> 6) * 16 + (p[i + 1] >> 6) * 4 + (p[i + 2] >> 6);
+    for (let i = 0; i < a.length; i += 4) { count[colour(a, i)]++; count[colour(b, i)]--; }
+    return count.reduce((sum, n) => sum + Math.abs(n), 0) / (2 * WIDE * TALL);
+  }
+
   // A fade: within half a second the picture turns into another one, and every picture on the way is a mix of the two.
   // A light that goes on or off looks the same, but keeps the pattern of the picture.
   function fades(frames, i) {
@@ -99,7 +117,11 @@
     }
     for (const i of look) {
       const at = parts[i].indexOf(Math.max(...parts[i]));
-      const cut = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1]);
+      // A cut in one step has to bring enough that is new: much of the picture, or other colours from before to after.
+      const one = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1])
+        && parts[i][at] + recoloured(frames[i - 1], frames[i + 1] || frames[i]) >= NEWS;
+      const line = [...(parts[i - 1]?.slice(1) || [0, 0]), ...parts[i], ...(parts[i + 1]?.slice(0, 2) || [0, 0])];
+      const cut = one || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
       if (!cut && !fades(frames, i)) continue;
       const last = groups.at(-1);
       if (last && i - last.end <= (cut && last.cut ? TOGETHER : FADING)) Object.assign(last, { end: i, cut });
