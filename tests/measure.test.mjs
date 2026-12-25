@@ -82,6 +82,14 @@ test("a light that comes on in two steps is not a cut", () => {
   assert.ok(Math.min(changed(frames[9], half), changed(half, frames[10])) > 0.35, "both steps have to be big");
   assert.deepEqual(findCuts(frames, { 10: [frames[9], half] }), []);
 });
+// A slide or drawing: black boxes on a white background, each box given as left, top.
+const drawing = (...boxes) => paint((x, y) => (boxes.some(([l, t]) => x >= l && x < l + 8 && y >= t && y < t + 10) ? [0, 0, 0] : [255, 255, 255]));
+test("a new drawing on the same background is a cut", () => {
+  const one = drawing([2, 4], [24, 4], [14, 26], [2, 48], [24, 48]);
+  const two = drawing([14, 8], [2, 24], [26, 30], [8, 44], [20, 52]);
+  assert.ok(changed(one, two) < 0.7, "the test picture has to stay mostly background");
+  assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
+});
 test("the four numbers", () => {
   assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5 });
   assert.deepEqual(features({ seconds: 31.4, cuts: [] }), { length: 31.4, gap: 31.4, first_change: 31.4, longest_still: 31.4 });
