@@ -20,7 +20,7 @@ You can also download this folder and open `site/index.html`.
 With a key you can ask in your own words. [Hack Club AI](https://ai.hackclub.com) is free for teens 18 and under: $3 a day. One question costs about 3 cents.
 
 1. Install [Node.js](https://nodejs.org) 20 or newer.
-2. Run `npx github:hi-konduit/archender`. ArchEnder opens in your browser. (If you downloaded this folder, `node archender.mjs` does the same.)
+2. Run `npx --allow-git=root github:hi-konduit/archender`. ArchEnder opens in your browser. (If you downloaded this folder, `node archender.mjs` does the same.)
 3. Choose **Connect AI** and paste your key.
 
 Hack Club AI does not accept calls from other websites. That is why this part runs on your computer. Your key goes straight from there to Hack Club. It stays in memory until you close ArchEnder, and it is never saved. You can also set `HACKCLUB_AI_KEY` before you start.

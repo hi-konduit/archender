@@ -1,7 +1,7 @@
 (() => {
   const L = globalThis.LIBRARY, E = globalThis.ENGINE, A = globalThis.AI, C = globalThis.CHECK, $ = (id) => document.getElementById(id);
   const EXAMPLES = ["What spacing do story videos have?", "How should I start an explainer?", "Why do small business videos go viral?", "Should I ask people to follow?"];
-  const COMMAND = "npx github:hi-konduit/archender";
+  const COMMAND = "npx --allow-git=root github:hi-konduit/archender";
   const TYPE = { breakout: "Breakout", famous: "Famous creator", normal: "Normal", flop: "Flop" };
   const TOPIC = { opening: "the opening", ending: "the ending", captions: "captions", sound: "sound", length: "length", editing: "editing and spacing", why: "why some get popular" };
   const byId = (id) => L.videos.find((v) => v.id === id);
