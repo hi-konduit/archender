@@ -15,6 +15,9 @@
   const NEWS = 0.8; // share of new pieces plus share of new colours that shows a new shot by itself
   const LINE = 55; // colour difference between neighbouring pixels that counts as an outline
   const STAYED = 0.8; // share of outlines left in place, above which the shot is the same one
+  const QUIET = 0.2; // most that may change just before and just after a moment to call it quiet around it
+  const CALM = 0.88; // the same as STAYED, for a moment that is quiet on both sides
+  const TINT = 0.05; // share of new colours such a moment has to bring. A copied piece of the picture brings none.
   const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
@@ -144,12 +147,15 @@
       steps[i] = [frames[i - 1], ...(closer[i] || []), frames[i]];
       parts[i] = steps[i].slice(1).map((f, k) => changed(steps[i][k], f));
     }
+    // A hand that comes close is moving before and after too. When everything around a big step is still, it is more likely a cut:
+    // two shots in the same place share many outlines.
+    const quiet = (i) => changed(frames[Math.max(0, i - 2)], frames[i - 1]) <= QUIET && changed(frames[i], frames[i + 1] || frames[i]) <= QUIET;
     for (const i of look) {
       const at = parts[i].indexOf(Math.max(...parts[i]));
       const before = frames[i - 1], after = frames[i + 1] || frames[i];
       // A cut in one step has to bring a new shot: much that is new and in other colours, or outlines in other places.
       const one = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1])
-        && (parts[i][at] + recoloured(before, after) >= NEWS || stayed(before, after) < STAYED);
+        && (parts[i][at] + recoloured(before, after) >= NEWS || stayed(before, after) < (quiet(i) && recoloured(before, after) >= TINT ? CALM : STAYED));
       const line = [...(parts[i - 1]?.slice(1) || [0, 0]), ...parts[i], ...(parts[i + 1]?.slice(0, 2) || [0, 0])];
       const cut = one || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
       if (!cut && !fades(frames, i)) continue;
