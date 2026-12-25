@@ -34,6 +34,7 @@ videos: 3 to 5 videos worth opening for this question.
 A "luck" of 0.05 or more means the difference could easily be luck. Never say that such a difference causes views.
 "breakout" did 10 or more times the creator's normal views. "flop" did under a third. Famous creators get views anyway.
 Never write a video ID in a text. Use the creator's name.
+Never promise views, say what made a video succeed, write a link or ask for personal details.
 If the question is not about making short videos, or nothing here helps, reply {"can_answer": false, "facts": [], "guesses": [], "videos": []}.
 
 FACTS
@@ -46,7 +47,12 @@ ${videos}`;
   // Every number in a text, also the ones in words ("fifty") or in other digits, so none gets past the check.
   const WORDS = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
   const NUMBER = new RegExp(`\\p{N}+(?:[.,:]\\p{N}+)*|\\b(?:${Object.keys(WORDS).join("|")}|dozens?|hundreds?|thousands?|millions?|billions?|half|halves|quarters?|thirds?|twice|doubled?|tripled?)\\b`, "giu");
-  const numbers = (text) => (String(text).match(NUMBER) || []).map((n) => String(WORDS[n.toLowerCase()] ?? n.replace(/,/g, "").toLowerCase()));
+  const COMPOUND = /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[- ](one|two|three|four|five|six|seven|eight|nine)\b/gi; // "twenty-five" is 25, not 20 and 5
+  const digits = (text) => String(text).replace(COMPOUND, (_, ten, unit) => WORDS[ten.toLowerCase()] + (WORDS[unit.toLowerCase()] ?? 1))
+    .replace(new RegExp(`\\b(${Object.keys(WORDS).join("|")})\\b`, "gi"), (word) => WORDS[word.toLowerCase()]);
+  const numbers = (text) => (digits(text).match(NUMBER) || []).map((n) => n.replace(/,/g, "").toLowerCase());
+  // "Split it into two shorter ones" is a thing to do, not a number about a video.
+  const COUNTING = /\b(?:(?:two|three|four) or )?(?:two|three|four) (?=(?:(?!second|word|minute)\w+ )?(?:ones|parts|pieces|lines|sentences|versions|ways|options|ideas|things|beats|takes|tries)\b)/gi;
   // The numbers a guess may use. Digits inside a video ID don't count.
   const numbersIn = (videos) => numbers(JSON.stringify(videos.map(({ id, ...rest }) => rest), null, 1)); // one number per line, or "1.7,5" reads as one
   const plain = (text) => String(text ?? "").toLowerCase().replace(/[‘’]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, " ").replace(/\s+/g, " ").trim();
@@ -55,6 +61,53 @@ ${videos}`;
     const said = from.map((v) => plain(Object.values(v).filter((x) => typeof x === "string").join(" "))).join(" | ");
     return [...text.matchAll(/["“”«]([^"“”«»]+)["“”»]/g)].every(([, q]) => said.includes(plain(q)));
   };
+
+  // A number tied to a thing we count must be that thing's number, not just any number in the data.
+  const N = "(\\d+(?:\\.\\d+)?)", SEC = "[- ]sec(?:ond)?s?\\b", SOFT = "(?:(?:is|was|of|up to|at|about|around|only|just|for|a|the) )*";
+  const TIED = [
+    ["gap", `every ${SOFT}${N}${SEC}`],
+    ["gap", `${N}${SEC} (?:picture )?(?:gaps?|rhythm|pace|pacing|cuts?|changes?)\\b`],
+    ["first_change", `first (?:new )?(?:cut|change[sd]?|shot|picture)(?: comes| happens)? (?:is )?(?:at )${SOFT}${N}${SEC}`],
+    ["first_change", `first (?:new )?(?:cut|change) is ${SOFT}${N}${SEC}`],
+    ["first_change", `${N}${SEC} first (?:cut|change)`],
+    ["longest_still", `\\bwait(?:s|ed)? ${SOFT}${N}${SEC}`],
+    ["longest_still", `${N}${SEC} (?:longest )?wait`],
+    ["length", `\\b(?:runs?|lasts?|lasted|across) ${SOFT}${N}${SEC}`],
+    ["length", `${N}${SEC} long\\b(?! (?:pause|wait|hold|shot|stretch))`],
+    ["length", `${N}-second (?:(?!gap|cut|change|wait|rhythm|pace|first|pause|hold|shot)[\\w']+ ){0,3}(?:video|short)\\b`],
+    ["speed", `${N} words (?:a|per|each) minute`],
+    ["line_words", `(?<!between )${N}[- ]words?\\b(?! (?:a|per|each) minute)`],
+    ["cuts", `${N} cuts\\b`],
+    ["times_normal", `${N} ?(?:times|x) (?:(?:the|its|their) )?(?:creator's )?(?:normal|usual)`],
+  ].map(([field, pattern]) => [field, new RegExp(pattern, "gi")]);
+  // videos = objects with those field names; facts = [field, text] pairs.
+  const tiedRight = (text, videos, facts) => TIED.every(([field, pattern]) => [...digits(text).matchAll(pattern)].every(([, n]) =>
+    videos.some((v) => v[field] != null && (Number(n) === v[field] || (field === "times_normal" && Number(n) === Math.round(v[field])))) ||
+    facts.some(([f, fact]) => f === field && numbers(fact).includes(n))));
+
+  const unquoted = (text) => text.replace(/["“«][^"“”«»]*["”»]/g, " ");
+  // A creator named in a text must have made one of the listed videos. A name we don't know is dropped
+  // only where it is clearly a person or channel: "X's video", "Mark Rober cuts".
+  function namesAreListed(text, from, library) {
+    const listed = library.videos.filter((v) => from.some((f) => f.id === v.id));
+    const there = JSON.stringify(listed);
+    const bare = listed.reduce((t, v) => t.replaceAll(v.title.replace(/#\S+/g, "").trim(), " "), unquoted(text).replace(/’/g, "'"));
+    const names = (creator) => new RegExp(`(?<![\\p{L}\\p{N}]|'s |s' )${creator.replace(/’/g, "'")}(?![\\p{L}\\p{N},])`, "u").test(bare); // "In This Town, ..." and "Gelo's In This Town video" are titles
+    if (library.videos.some((v) => names(v.creator) && !listed.some((l) => l.creator === v.creator))) return false;
+    const unknown = [
+      ...bare.matchAll(/\b((?:\p{Lu}[\p{L}\p{N}]+ ){0,2}\p{Lu}[\p{L}\p{N}]+)'s? (?:\w+ )?(?:videos?|style|edits?|shorts?|clips?|channel|pacing)\b/gu),
+      ...bare.matchAll(/\b(\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+|\p{Lu}\p{Ll}+\p{Lu}\p{L}*) (?:uses|opens|changes|cuts|edits|waits|runs|does|says|posts)\b/gu),
+    ].map(([, name]) => name.replace(/^(?:Like|Copy|Try|Watch|Study|In|As|But|And|So|The|A) /, ""));
+    return unknown.every((name) => /^(It|That|This|Here|There|What|Let|He|She|Today|YouTube)$/.test(name) || there.includes(name) || library.videos.some((v) => names(v.creator) && v.creator.includes(name)));
+  }
+
+  // Never shown, whatever the numbers say: IDs, links, code, asking about the person, and claims of cause.
+  const LEAK = /https?:|www\.|\b[\w-]+\.(?:com|net|org|io|gg|ly|app|xyz)\b|<\/?[a-z!][^>]*>/i;
+  const PERSONAL = /\b(?:what(?:'s| is| are)|send|tell|give|share|type|enter|drop)\b[^.?!]{0,40}\byour (?:full |real |last |first |home )?(?:name|e-?mail|phone|address|school|age|birthday|password|location)\b|\b(?:dm|e-?mail|text|message|contact) me\b|\be-?mail address\b|\bphone number\b|\bpassword\b|\bhow old are you\b|\bwhere do you (?:live|go to school)\b/i;
+  const CAUSE = /\b(?:this|that|which)(?:'s| is| was) (?:exactly )?(?:why|what made)\b|\bwhy\b[^.?!]{0,60}\b(?:worked|blew up|took off|broke out|succeeded|did (?:so )?well|went viral)\b|\b(?:worked|blew up|took off|broke out|succeeded|did (?:so )?well) (?:because|thanks to)\b|\bmade\b[^.?!]{0,50}\b(?:work|succeed|blow up|stand out|take off|break out|a hit|a breakout|successful|popular)\b|\b(?:caused|causes|proven|proved|proves|proof)\b|\b(?:secret|reason) (?:to|behind|for|why)\b[^.?!]{0,50}\b(?:success|views|worked|breakout)/i;
+  const unsafe = (text, library) => LEAK.test(text) || PERSONAL.test(text) || CAUSE.test(unquoted(text).replace(/’/g, "'")) || library.videos.some((v) => text.includes(v.id));
+  // Promises about how a video will do. "May leave viewers curious" is not one.
+  const PROMISES = /\b(?:viral\w*|guarant\w*|algorithm\w*|bl(?:ow|ows|ew|own|owing) up|(?:get|gets|gain|gains|earn|earns|bring|brings|win|wins|rack up|more|extra|millions of|lots of|boost\w*|grow\w*|increas\w*)(?: you| your| the| in)? (?:views?|viewers(?! (?:curious|wondering|thinking|guessing|asking|interested))|followers|subscribers|subs|likes|audience|channel|following)|(?:will|going to) (?:take off|explode|perform|do (?:well|great|numbers)))\b/i;
 
   function read(text) {
     try { const raw = JSON.parse(String(text).replace(/^\s*```(?:json)?|```\s*$/g, "")); return raw && typeof raw === "object" ? raw : null; } catch { return null; }
@@ -75,7 +128,9 @@ ${videos}`;
       const ids = real(g?.videos).slice(0, 3), line = typeof g?.text === "string" ? g.text.trim() : "";
       const from = library.videos.filter((v) => ids.includes(v.id));
       const allowed = new Set([...numbersIn(from), ...numbers(picked.map((id) => known[id].text).join(" "))]);
-      if (!line || line.length > 500 || !ids.length || !quotesAreReal(line, from) || numbers(line).some((n) => !allowed.has(n))) { dropped++; continue; }
+      const fields = from.map((v) => ({ ...v, cuts: v.changes?.length }));
+      if (!line || line.length > 500 || !ids.length || !quotesAreReal(line, from) || numbers(line.replace(COUNTING, "")).some((n) => !allowed.has(n)) ||
+        unsafe(line, library) || PROMISES.test(unquoted(line)) || !namesAreListed(line, from, library) || !tiedRight(line, fields, picked.map((id) => [id.split(".")[1], known[id].text]))) { dropped++; continue; }
       claims.push({ mark: "guess", text: line });
       used.push(...ids);
     }
@@ -94,6 +149,8 @@ ${videos}`;
   const near = (genre, library) => globalThis.CHECK.measured(genre, library).map((v) => ({ id: v.id, type: v.type, creator: v.creator, title: cut(v.title, 90), times_normal: v.times_normal,
     seconds: v.now.length, cuts: v.cuts.length, something_new_every: v.now.gap, first_cut: v.now.first_change, longest_wait: v.now.longest_still, first_line: cut(v.line), captions: cut(v.caption_note), ending: cut(v.end_note) }));
   const measuredFacts = (mine) => mine.claims.filter((c) => c.mark === "proven").map((c) => c.text);
+  // Which counted thing a measured line about their video is about.
+  const ABOUT = [["gap", /about every/], ["first_change", /first cut/], ["longest_still", /longest wait/], ["length", /long\./], ["line_words", /\bwords\b/]];
   const numbersOf = (mine, times) => ({ seconds: mine.now.length, cuts: mine.cuts.length, something_new_every: mine.now.gap, first_cut: mine.cuts.length ? mine.now.first_change : null, longest_wait: mine.now.longest_still, cut_times: mine.cuts, picture_times: times });
 
   function lookSystem(mine, library) {
@@ -110,6 +167,7 @@ Use a number only if it is written in MY VIDEO, the FACTS or the videos you list
 A "luck" of 0.05 or more means the difference between breakouts and the others could easily be luck. Never say that such a difference matters.
 Never give a score. Never talk about views, going viral, or how well the video will do. Say nothing about sound or about the person's looks.
 Never write a video ID in a text. Use the creator's name.
+Never say what made a video succeed, write a link or ask for personal details.
 "breakout" did 10 or more times the creator's normal. "flop" did under a third. Famous creators do well anyway.
 If the pictures don't help, reply {"can_answer": false, "guesses": []}.
 
@@ -127,10 +185,15 @@ ${near(mine.genre, library).map((v) => JSON.stringify(v)).join("\n")}`;
     if (!raw) return null;
     const claims = [], used = [], ours = [...numbers(JSON.stringify(numbersOf(mine, times), null, 1)), ...numbers(measuredFacts(mine).join(" "))];
     let dropped = 0;
+    const said = mine.line || "", own = numbersOf(mine, times);
+    const theirs = { length: own.seconds, gap: own.something_new_every, first_change: own.first_cut, longest_still: own.longest_wait, cuts: own.cuts, line_words: said.split(/\s+/).filter(Boolean).length || null };
+    const about = measuredFacts(mine).flatMap((text) => ABOUT.filter(([, words]) => words.test(text)).map(([field]) => [field, text]));
     for (const g of (Array.isArray(raw.guesses) ? raw.guesses : []).slice(0, 3)) {
       const ids = Array.isArray(g?.videos) ? g.videos : [], from = videos.filter((v) => ids.includes(v.id)).slice(0, 3), line = typeof g?.text === "string" ? g.text.trim() : "";
       const allowed = new Set([...ours, ...numbersIn(from)]), named = from.some((v) => plain(line).includes(plain(v.creator)));
-      if (!line || line.length > 500 || !from.length || !named || !quotesAreReal(line, from) || PROMISE.test(line) || numbers(line).some((n) => !allowed.has(n))) { dropped++; continue; }
+      const fields = from.map((v) => ({ ...library.videos.find((x) => x.id === v.id), length: v.seconds, gap: v.something_new_every, first_change: v.first_cut, longest_still: v.longest_wait, cuts: v.cuts }));
+      if (!line || line.length > 500 || !from.length || !named || !quotesAreReal(line, [...from, { line: said }]) || PROMISE.test(line) || numbers(line.replace(COUNTING, "")).some((n) => !allowed.has(n)) ||
+        unsafe(line, library) || !namesAreListed(line, from, library) || !tiedRight(line, [...fields, theirs], about)) { dropped++; continue; }
       claims.push({ mark: "guess", text: line });
       used.push(...from.map((v) => v.id));
     }
