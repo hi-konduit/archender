@@ -46,6 +46,7 @@ const result = (page) => page.until(`(() => {
   if (!document.querySelector('#check > div a[href="#connect"]')) return "";
   const copy = document.querySelector("#check > div").cloneNode(true);
   copy.querySelectorAll("video").forEach((v) => v.removeAttribute("src"));
+  copy.querySelector(".timeline")?.remove(); // it fits itself to its width a moment later; ui-scores.test.mjs tests it
   copy.querySelectorAll("img").forEach((i) => i.setAttribute("src", i.src.replace(/[^/]+$/, "")));
   return copy.innerHTML;
 })()`);
