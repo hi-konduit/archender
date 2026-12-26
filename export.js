@@ -37,7 +37,7 @@
   // The scores, the part table and the meaning of one video. Nothing at all without measurements.
   function scores(d, lines) {
     if (!d) return;
-    lines.push(`## Scores`, "", `Hook score: ${shown("hook", d.hook?.score)}`, `Pacing score: ${shown("pacing", d.pacing?.score)}`, "");
+    lines.push(`## Scores`, "", `- Hook score: ${shown("hook", d.hook?.score)}`, `- Pacing score: ${shown("pacing", d.pacing?.score)}`, "");
     if (d.meaning) lines.push(text(d.meaning), "");
     const parts = [...(d.hook?.parts || []), ...(d.pacing?.parts || [])];
     if (!parts.length) return;
@@ -59,9 +59,8 @@
   };
 
   // Library videos: only the listed fields, and the link is made from the id, never taken from the data.
-  function examples(list, seen = new Set()) {
-    return (Array.isArray(list) ? list : []).filter((v) => v && !Array.isArray(v) && typeof v.id === "string" && /^[\w-]+$/.test(v.id) && !seen.has(v)).map((v) => {
-      seen.add(v);
+  function examples(list) {
+    return (Array.isArray(list) ? list : []).filter((v) => v && !Array.isArray(v) && typeof v.id === "string" && /^[\w-]+$/.test(v.id)).map((v) => {
       const kept = {};
       for (const k of Object.keys(v)) if (Object.hasOwn(KEYS, k)) kept[k] = k === "times_normal" ? (Number.isFinite(v.times_normal) ? v.times_normal : null) : String(v[k] ?? "");
       return { id: kept.id, title: kept.title ?? "", creator: kept.creator ?? "", type: kept.type ?? "", times_normal: kept.times_normal ?? null, link: short(kept) };
@@ -74,14 +73,14 @@
       ...kept.map((v) => `| [${text(v.title || v.id, true)}](${v.link}) | ${text(v.creator, true)} | ${text(KINDS[v.type] || v.type, true)} | ${v.times_normal === null ? "unknown" : `${v.times_normal}x`} |`), "");
   }
 
-  // { kind: "check", name, genre, line, made, diagnosis, claims, notes, examples }
+  // { kind: "check", name, seconds, cuts, genre, line, made, diagnosis, claims, notes, examples }
   function checkMarkdown(r) {
-    const d = r.diagnosis || null, lines = [`# ArchEnder report${r.name ? `: ${text(r.name)}` : ""}`, ""];
-    lines.push(`- Made: ${text(r.made)}`, `- Kind: Your video${r.genre ? `, ${GENRES[r.genre] || text(r.genre)}` : ""}`, `- Length: ${clock(d?.seconds ?? 0)}`, `- Cuts: ${numbers(d?.cuts).length}`, "");
+    const d = r.diagnosis || null, times = numbers(r.cuts), lines = [`# ArchEnder report${r.name ? `: ${text(r.name)}` : ""}`, ""];
+    lines.push(`- Made: ${text(r.made)}`, `- Kind: Your video${r.genre ? `, ${GENRES[r.genre] || text(r.genre)}` : ""}`, `- Length: ${clock(r.seconds)}`, `- Cuts: ${times.length}`, "");
     if (r.line) lines.push(`First line: ${text(r.line)}`, "");
     if (d) scores(d, lines); else lines.push(text(MISSING), "");
     claimLines(r.claims, lines);
-    if (d) { const times = numbers(d.cuts); lines.push("## Cuts", "", times.length ? times.map(clock).join(", ") : "No cuts found.", ""); }
+    lines.push("## Cuts", "", times.length ? times.map(clock).join(", ") : "No cuts found.", "");
     noteLines(r.notes, lines);
     exampleLines(r.examples, lines);
     return lines.join("\n");
@@ -91,23 +90,10 @@
   function versusMarkdown(r) {
     const v = r.versus || {}, a = v.a || {}, b = v.b || {}, lines = [`# ArchEnder: ${text(a.name || "Video A")} vs ${text(b.name || "Video B")}`, ""];
     lines.push(`- Made: ${text(r.made)}`, `- Kind: Two videos side by side${v.genre ? `, ${GENRES[v.genre] || text(v.genre)}` : ""}`, "");
-    if (a.diagnosis || b.diagnosis) {
-      lines.push("## Scores", "", `| Score | A: ${text(a.name || "Video A", true)} | B: ${text(b.name || "Video B", true)} |`, "| --- | --- | --- |");
-      for (const [name, key] of [["Hook score", "hook"], ["Pacing score", "pacing"]]) {
-        lines.push(`| ${name} | ${a.diagnosis ? shown(key, a.diagnosis[key]?.score) : text(MISSING, true)} | ${b.diagnosis ? shown(key, b.diagnosis[key]?.score) : text(MISSING, true)} |`);
-      }
-      lines.push("");
-      for (const [label, d] of [[`A: ${text(a.name || "Video A")}`, a.diagnosis], [`B: ${text(b.name || "Video B")}`, b.diagnosis]]) if (d?.meaning) lines.push(`${label}: ${text(d.meaning)}`, "");
-      for (const [label, d] of [[`A: ${text(a.name || "Video A")}`, a.diagnosis], [`B: ${text(b.name || "Video B")}`, b.diagnosis]]) {
-        const parts = d ? [...(d.hook?.parts || []), ...(d.pacing?.parts || [])] : [];
-        if (!parts.length) continue;
-        lines.push(`${label}`, "", "| Part | Your video | Rank out of 100 | Breakouts | Normal videos and flops | Chance of luck |", "| --- | --- | --- | --- | --- | --- |",
-          ...parts.map((p) => `| ${text(p.label, true)} | ${text(p.show, true)} | ${shown("rank", p.rank)} | ${text(p.showHits, true)} | ${text(p.showOthers, true)} | ${shown("luck", p.luck)} |`), "");
-      }
-    } else lines.push(text(MISSING), "");
-    const rows = Array.isArray(v.rows) ? v.rows : [];
+    const rows = Array.isArray(v.rows) ? v.rows : [], meaning = a.diagnosis?.meaning || b.diagnosis?.meaning; // both sides are scored in the same genre
     if (rows.length) lines.push("## Side by side", "", `| | A: ${text(a.name || "Video A", true)} | B: ${text(b.name || "Video B", true)} | Faster |`, "| --- | --- | --- | --- |",
-      ...rows.map((row) => `| ${text(row.label, true)} | ${text(shown(row.key, row.a), true)} | ${text(shown(row.key, row.b), true)} | ${row.faster ? { a: "A", b: "B", same: "Same" }[row.faster] || "" : ""} |`), "");
+      ...rows.map((row) => `| ${text(row.label, true)} | ${text(row.a, true)} | ${text(row.b, true)} | ${{ a: "A", b: "B", same: "Same" }[row.faster] || ""} |`), "");
+    lines.push(text(meaning || MISSING), "");
     claimLines(v.claims, lines);
     for (const [label, s] of [[`A: ${text(a.name || "Video A")}`, a], [`B: ${text(b.name || "Video B")}`, b]]) {
       const times = numbers(s.cuts);
@@ -136,10 +122,10 @@
       return { app: "ArchEnder", format: 1, kind: "versus", made, genre: v.genre ?? null, a: side(v.a), b: side(v.b),
         rows: (v.rows || []).map((x) => ({ key: x.key, label: x.label, a: x.a ?? null, b: x.b ?? null, faster: x.faster ?? null })),
         rhythm: v.rhythm ? { step: v.rhythm.step, a: numbers(v.rhythm.a), b: numbers(v.rhythm.b) } : null,
-        claims: (v.claims || []).map((c) => ({ mark: c.mark, text: c.text })), meaning: null, examples: [] };
+        claims: (v.claims || []).map((c) => ({ mark: c.mark, text: c.text })), meaning: v.a?.diagnosis?.meaning ?? v.b?.diagnosis?.meaning ?? null };
     }
     const d = diagnosis(r.diagnosis);
-    return { app: "ArchEnder", format: 1, kind: "check", made, name: r.name ?? null, genre: r.genre ?? null, line: r.line ?? null,
+    return { app: "ArchEnder", format: 1, kind: "check", made, name: r.name ?? null, seconds: r.seconds ?? null, cuts: numbers(r.cuts), genre: r.genre ?? null, line: r.line ?? null,
       diagnosis: d, meaning: d?.meaning ?? null, claims: (r.claims || []).map((c) => ({ mark: c.mark, text: c.text })), notes: (r.notes || []).filter(Boolean), examples: examples(r.examples) };
   }
   const json = (r) => `${JSON.stringify(report(r), null, 2)}\n`;
@@ -148,7 +134,7 @@
   function filename(name, ext = "md") {
     const end = String(ext ?? "md").toLowerCase().replace(/[^a-z0-9]/g, "") || "md";
     const stem = String(name ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\.[a-z0-9]{1,8}$/i, "");
-    const slug = (stem.match(/[a-z0-9]+/g) || []).join("-").replace(/^(?:archender|report)(?:-|$)/, "");
+    const slug = (stem.match(/[a-z0-9]+/g) || []).join("-");
     const middle = slug.slice(0, 60).replace(/-+$/, "");
     return `archender-${middle || "report"}.${end}`;
   }
