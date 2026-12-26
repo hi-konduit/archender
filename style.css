@@ -107,3 +107,46 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
   .one { grid-template-columns:1fr; gap:18px } .frame { max-width:230px } .scale { font-size:13px }
 }
 @media (prefers-reduced-transparency:reduce) { .glass { background:#fff; backdrop-filter:none } }
+/* Score panel */
+.diagnosis .scores { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px }
+.diagnosis .score { margin:0; padding:24px }
+.diagnosis .score h2 { margin-bottom:2px }
+.score-for { color:var(--soft); font-size:13px; margin-bottom:12px }
+.score-top { display:flex; align-items:baseline; gap:6px }
+.score-num { font-size:44px; font-weight:800; line-height:1; letter-spacing:-.02em }
+.score-out { color:var(--soft); font-size:14px }
+.score-bar { height:8px; background:var(--fill); border-radius:99px; overflow:hidden; margin:12px 0 8px }
+.score-fill { display:block; height:100%; background:var(--ink); border-radius:99px }
+.score-rate { color:var(--soft); font-size:13px; margin-bottom:12px }
+.score-parts { margin:0; padding:0 }
+.score-parts .part { display:grid; grid-template-columns:1fr auto; column-gap:10px; row-gap:2px; align-items:baseline; border-top:1px solid var(--line); padding-top:10px }
+.score-parts .part + .part { margin-top:10px }
+.score-parts dt { font-weight:600; font-size:14px }
+.score-parts dd { margin:0 }
+.score-parts .show { font-weight:700; font-size:15px; text-align:right }
+.score-parts .against, .score-parts .rank { grid-column:1 / -1; color:var(--soft); font-size:13px }
+.diagnosis .meaning { margin:0 0 18px; font-size:15px }
+.timeline-card { margin-bottom:18px }
+.cut-layout { display:grid; grid-template-columns:190px minmax(0,1fr); gap:22px; align-items:start }
+.cut-layout video { display:block; width:190px; aspect-ratio:9/16; object-fit:cover; border-radius:18px; background:var(--fill) }
+.timeline { position:relative; min-width:0 }
+.timeline-head { position:relative; height:20px; margin-bottom:2px; font-size:13px; color:var(--soft) }
+.opening-label { position:absolute; left:0; top:0; white-space:nowrap }
+.longest-label { position:absolute; top:0; white-space:nowrap }
+.cutbar { position:relative; height:46px; background:var(--fill); border-radius:10px; margin-bottom:8px }
+.opening { position:absolute; left:0; top:0; bottom:0; background:var(--other); opacity:.22; border-radius:10px 0 0 10px }
+.longest-shot { position:absolute; top:0; height:6px; background:var(--other) }
+.cutmark { position:absolute; top:0; height:46px; width:16px; margin:0; padding:0; border:0; border-radius:0; background:none; transform:translateX(-50%); display:flex; justify-content:center }
+.cutmark::before { content:""; display:block; width:3px; height:100%; background:var(--ink); border-radius:2px }
+.cutmark:hover::before, .cutmark[aria-pressed=true]::before { width:5px }
+.playhead { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--soft); border-radius:2px; transform:translateX(-50%); pointer-events:none }
+.ticks { position:relative; height:20px; font-size:13px; color:var(--soft) }
+.tick { position:absolute; top:0; white-space:nowrap }
+.cutstatus { margin-top:12px; font-size:15px; color:var(--soft) }
+.acts .export-say { flex-basis:100%; margin:0 }
+.acts .export-say:empty { display:none }
+@media (max-width:680px) {
+  .diagnosis .scores { grid-template-columns:1fr }
+  .cut-layout { grid-template-columns:1fr; gap:16px }
+  .cut-layout video { width:150px }
+}
