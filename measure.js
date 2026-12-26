@@ -242,7 +242,7 @@
     }
   }
 
-  // The same four numbers as in tools/build.py.
+  // The same numbers as in tools/build.py.
   function features({ seconds, cuts }) {
     const edges = [0, ...cuts, seconds];
     return {
@@ -250,6 +250,7 @@
       gap: round(seconds / (cuts.length + 1)),
       first_change: cuts.length ? cuts[0] : seconds,
       longest_still: round(Math.max(...edges.slice(1).map((t, i) => t - edges[i]))),
+      opening_cuts: cuts.filter((t) => t <= 3).length, // in the first 3 seconds
     };
   }
 

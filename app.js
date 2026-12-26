@@ -127,6 +127,7 @@
   const KIND = { story: "Story", business: "Small business", explainer: "Explainer" };
   const same = (v) => ({ ...v, changes: v.cuts, length: v.seconds, gap: v.now.gap, measured: true }); // the row of a library video, with the cuts counted like yours
   let showIdeas = null;
+  globalThis.UI = { el, strip, row, claims, scale, clock, clean, same, KIND }; // for the other files that draw a part of the page
 
   function showCheck() {
     show("check");
