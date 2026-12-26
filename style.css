@@ -150,3 +150,37 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
   .cut-layout { grid-template-columns:1fr; gap:16px }
   .cut-layout video { width:150px }
 }
+
+/* Side by side */
+#versus { padding-top:22px }
+.switch { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 0 }
+.switch a { font-weight:600; font-size:15px; padding:9px 18px; background:var(--card); border:1px solid var(--line); border-radius:99px; text-decoration:none }
+.switch a:hover { border-color:var(--ink) } .switch a[aria-current=page] { background:var(--ink); border-color:var(--ink); color:#fff }
+#versus .checkform { margin-top:18px } #versus .checkform > h2 { margin:0 }
+#versus .checkform .drop { margin:0 } .drop.picked { border-style:solid; border-color:var(--ink) }
+#versus .libpick { display:grid; gap:8px } #versus .libpick label { font-weight:600 }
+#vs-ref { width:100%; max-width:100%; padding:12px 16px; border:1.5px solid #878e93; border-radius:18px; background:#fff; font:inherit; color:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.vsresult { scroll-margin-top:90px } .vsstrips { display:grid; gap:22px } .vsside { min-width:0 }
+.vstop { display:flex; gap:10px; align-items:start } .vstop .pill { margin-top:2px } .vstop .title { flex:1; min-width:0; font-size:17px }
+.vslegend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:12px 0 10px; color:var(--soft); font-size:14px }
+.vslegend span { display:inline-flex; align-items:center; gap:6px } .vslegend i { display:inline-block; width:11px; height:11px; border-radius:3px }
+.vslegend .swa { background:var(--ink) } .vslegend .swb { background:var(--other) } .vslegend.breakout .swb { background:var(--hit) }
+.rhythm { display:flex; align-items:flex-end; gap:2px; border-bottom:1px solid var(--line); padding-bottom:0 }
+.vstep { flex:1; min-width:0; display:flex; flex-direction:column; align-items:stretch }
+.vpair { display:flex; align-items:flex-end; justify-content:center; gap:1px; height:110px }
+.vsbar { flex:1; min-width:0; max-width:9px; height:100%; display:flex; align-items:flex-end } .vsbar i { display:block; width:100%; border-radius:2px 2px 0 0 }
+.vsbar i.a { background:var(--ink) } .vsbar i.b { background:var(--other) } .rhythm.breakout .vsbar i.b { background:var(--hit) }
+.vstick { height:21px; white-space:nowrap; font-size:13px; line-height:1.6; color:var(--soft); font-variant-numeric:tabular-nums; text-align:left }
+.vstable { width:100%; border-collapse:collapse; table-layout:fixed; margin-top:14px; font-size:15px }
+.vstable th, .vstable td { text-align:left; vertical-align:top; padding:10px 8px 10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.vstable thead th { border-top:0; color:var(--soft); font-size:14px; font-weight:600; padding-top:0 }
+.vstable tbody th { font-weight:600; width:42% } .vstable td { width:29% }
+.vstable .vsval { display:block; font-weight:600 } .vstable .vsfast { display:inline-block; margin-top:4px; padding:2px 9px; font-size:13px; font-weight:600; background:var(--fill); border-radius:99px }
+.bigscore .vsval { font-size:20px; line-height:1.25 } .bigscore th { font-size:16px }
+.meaning { margin-top:0; margin-bottom:18px }
+#video .acts { margin-top:0; align-items:center }
+@media (max-width:680px) {
+  .switch a { font-size:14px; padding:8px 14px } #vs-ref { font-size:16px }
+  .vstable { font-size:14px } .vstable tbody th { width:40% } .vstable td { width:30% } .vstable th, .vstable td { padding:9px 6px 9px 0 }
+  .bigscore .vsval { font-size:18px } .bigscore th { font-size:15px } .rhythm { gap:1px } .vstop .title { font-size:16px }
+}
