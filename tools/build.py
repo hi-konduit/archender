@@ -119,7 +119,7 @@ def compare(videos, feature, genres):
 
 
 def measured_features(found):
-    """The same four numbers as features() in site/measure.js, rounded the same way."""
+    """The same numbers as features() in site/measure.js, rounded the same way."""
     tenth = lambda n: math.floor(n * 10 + 0.5) / 10
     length, cuts = found["seconds"], found["cuts"]
     edges = [0, *cuts, length]
@@ -128,6 +128,7 @@ def measured_features(found):
         "gap": tenth(length / (len(cuts) + 1)),
         "first_change": cuts[0] if cuts else length,
         "longest_still": tenth(max(b - a for a, b in zip(edges, edges[1:]))),
+        "opening_cuts": sum(t <= 3 for t in cuts),
     }
 
 
@@ -135,7 +136,7 @@ def measured(videos):
     """The cuts counted by tools/measure.mjs. Videos that could not be measured are left out."""
     found = load("measured.json")
     rows = [{"genre": v["genre"], "type": v["type"]} | measured_features(found[v["id"]]) for v in videos if v["id"] in found]
-    stats = {g: {f: compare(rows, f, [g]) for f in ("gap", "first_change", "longest_still", "length")} for g in GENRES}
+    stats = {g: {f: compare(rows, f, [g]) for f in ("gap", "first_change", "longest_still", "length", "opening_cuts")} for g in GENRES}
     return {"videos": found, "stats": stats, "tests": sum(s is not None for g in stats.values() for s in g.values())}
 
 
