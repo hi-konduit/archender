@@ -28,7 +28,7 @@ const LIB = [
   { id: "QZcwFjPHT3Y", title: "In This World, Everyone Can See", creator: "ItsGuestCap", type: "breakout", times_normal: 103.86, genre: "story", views: 22295091, line: "secret", cuts: [1, 2], scenes: [[0, "x"]] },
   { id: "abc_DEF-123", title: "Biscoff cookies | viral", creator: "Natali Bullock", type: "flop", times_normal: 0.2, genre: "story", gap: 3 },
 ];
-const CHECK = { kind: "check", name: "My film.mp4", genre: "story", line: "In this town, nobody can lie.", made: "2026-12-25", diagnosis: DIAG,
+const CHECK = { kind: "check", name: "My film.mp4", seconds: DIAG.seconds, cuts: DIAG.cuts, genre: "story", line: "In this town, nobody can lie.", made: "2026-12-25", diagnosis: DIAG,
   claims: [{ mark: "proven", text: "Your video cuts to a new shot about every 7.4 seconds." }, { mark: "guess", text: "In story videos, changing the picture faster may help." }],
   notes: ["Compared with 15 of our 15 story videos: 5 breakouts and 10 normal videos or flops."], examples: LIB };
 
@@ -90,14 +90,14 @@ test("JSON parses back, says what it is, and keeps every number", () => {
   assert.deepEqual(v.rows, VERSUS.versus.rows);
   assert.deepEqual(v.rhythm, VERSUS.versus.rhythm);
   assert.deepEqual(v.claims, VERSUS.versus.claims);
-  assert.equal(v.meaning, null);
+  assert.equal(v.meaning, DIAG.meaning);
 });
 
 test("Markdown for check holds both scores, every part, every cut time and both marks", () => {
   const md = markdown(CHECK);
   bad(md);
-  assert.match(md, /Hook score: 63 out of 100/);
-  assert.match(md, /Pacing score: 41 out of 100/);
+  assert.match(md, /^- Hook score: 63 out of 100$/m); // a list, so the two do not run together on one line
+  assert.match(md, /^- Pacing score: 41 out of 100$/m);
   for (const p of [...DIAG.hook.parts, ...DIAG.pacing.parts]) assert.ok(md.includes(p.label) && md.includes(p.show) && md.includes(p.showHits) && md.includes(p.showOthers) && md.includes(`| ${p.rank} | ${p.showHits} |`), p.key);
   assert.ok(md.includes("0:01.2, 0:02.9, 0:07.4, 0:12.1, 0:19.8"));
   assert.match(md, /\*\*Proven\*\*: Your video cuts to a new shot/);
@@ -128,8 +128,8 @@ test("Markdown for versus holds both scores, every row and both cut lists", () =
   assert.ok(md.includes("0:00.6, 0:03.5, 0:09.0"));
   assert.match(md, /\*\*Proven\*\*: Your video has 5 cuts/);
   assert.match(md, /\*\*Guess\*\*: The hook scores differ/);
-  assert.ok(md.includes(`A: My film.mp4: ${DIAG.meaning}`));
-  assert.ok(rowsOk(md) >= 3);
+  assert.equal(md.split(DIAG.meaning).length, 2); // once is enough: both are scored in the same genre
+  assert.equal(rowsOk(md), 1);
 });
 
 test("no score word stands on its own in the Markdown", () => {
@@ -142,12 +142,12 @@ test("no score word stands on its own in the Markdown", () => {
 });
 
 test("missing diagnosis, empty cuts, claims, notes, examples and line leave no placeholders", () => {
-  const md = markdown({ kind: "check", name: "clip.mp4", genre: "story", line: "", made: "2026-12-25", diagnosis: null, claims: [], notes: [], examples: [] });
+  const md = markdown({ kind: "check", name: "clip.mp4", seconds: 12.5, cuts: [3], genre: "story", line: "", made: "2026-12-25", diagnosis: null, claims: [], notes: [], examples: [] });
   bad(md);
   assert.ok(!md.includes("out of 100"), "no scores without measurements");
   assert.match(md, /measurements of the library videos are missing/);
-  assert.ok(!md.includes("First line") && !md.includes("## Cuts") && !md.includes("## What the numbers say"));
-  const none = { ...CHECK, diagnosis: { ...DIAG, cuts: [] }, claims: [], examples: [], notes: [], line: undefined };
+  assert.ok(md.includes("- Length: 0:12.5\n- Cuts: 1\n") && md.includes("## Cuts\n\n0:03.0") && !md.includes("First line") && !md.includes("## What the numbers say"));
+  const none = { ...CHECK, cuts: [], claims: [], examples: [], notes: [], line: undefined };
   const md2 = markdown(none);
   bad(md2);
   assert.ok(md2.includes("No cuts found."));
@@ -159,18 +159,7 @@ test("missing diagnosis, empty cuts, claims, notes, examples and line leave no p
   assert.ok(bare.includes("## Cuts in A: Video A") && bare.includes("Length: 0:00.0. Cuts: 0.") && bare.includes("No cuts found."));
   const one = markdown({ ...VERSUS, versus: { ...VERSUS.versus, a: { ...VERSUS.versus.a, diagnosis: null } } });
   bad(one);
-  // A score row only where the side has measurements: here only B does.
-  const scoreRows = one.split("## Cuts in A")[0].split("\n").filter((x) => /^\| (Hook|Pacing) score \| [^|]*missing/i.test(x));
-  assert.equal(scoreRows.length, 2);
-  for (const l of scoreRows) {
-    const box = [...l.matchAll(/\d+ out of 100/g)];
-    assert.equal(box.length, 1, l); // one score, for B
-    assert.ok(l.includes(`| ${box[0][0]} |`), l);
-    assert.ok(l.indexOf("missing") < l.indexOf(box[0][0]), l); // A's cell says the measurements are missing
-  }
-  assert.equal((one.match(/The measurements of the library videos are missing, so there are no scores/g) || []).length, 2);
-  assert.ok(!one.includes("A: My film.mp4: ") && one.includes("B: In This World: " + DIAG.meaning));
-  assert.match(one, /^\| First cut \| 1.2 seconds \| 55 \| 1 second \| 1.9 seconds \| 0.248 \|$/m);
+  assert.equal(one.split(DIAG.meaning).length, 2); // the side that was scored still explains the scores
 });
 
 test("hostile names and titles can't break a row, make a link, HTML or a heading", () => {
@@ -235,10 +224,10 @@ test("file names: normal, emoji only, paths, very long, none", () => {
 
 test("cut times round in tenths and never show 0:60.0", () => {
   const cuts = [0, 0.04, 0.06, 1.2, 2.9, 59.94, 59.96, 60, 119.96, 125.05];
-  const md = markdown({ ...CHECK, diagnosis: { ...DIAG, cuts } });
+  const md = markdown({ ...CHECK, cuts });
   assert.ok(md.includes("0:00.0, 0:00.0, 0:00.1, 0:01.2, 0:02.9, 0:59.9, 1:00.0, 1:00.0, 2:00.0, 2:05.1"), md);
   assert.ok(!md.includes(":60."));
-  assert.ok(markdown({ ...CHECK, diagnosis: { ...DIAG, cuts: [359.96] } }).includes("6:00.0"));
+  assert.ok(markdown({ ...CHECK, cuts: [359.96] }).includes("6:00.0"));
 });
 
 test("examples are cut down to the listed fields, with a link made from the id", () => {

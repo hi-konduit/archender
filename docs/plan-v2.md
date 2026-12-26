@@ -49,7 +49,7 @@ Both sides are scored against the same genre. Without measurements, `diagnosis` 
 
 ### `site/export.js`: `globalThis.EXPORT = { markdown, json, filename }`
 
-Input `{ kind: "check", name, genre, line, made: "2026-12-25", diagnosis, claims, notes, examples }` or `{ kind: "versus", made, versus }`.
+Input `{ kind: "check", name, seconds, cuts, genre, line, made: "2026-12-25", diagnosis, claims, notes, examples }` or `{ kind: "versus", made, versus }`.
 `json` gives text that parses back, with `app: "ArchEnder"`, `format: 1`, and the meaning of the scores. `examples` only keep id, title, creator, type, times_normal, link.
 `markdown` is readable: scores, meaning, part table, cut list with times, claims with Proven or Guess, notes, videos with links. Names from the user are escaped, so `|`, `*`, `[`, `<`, backticks and line breaks can't break the page or a table.
 `filename("My film.mp4", "md")` gives `archender-my-film.md`. Empty names give `archender-report.md`.
