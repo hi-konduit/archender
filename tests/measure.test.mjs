@@ -101,9 +101,10 @@ test("two shots in the same place are a cut when all is still around it, but not
   assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
   assert.deepEqual(findCuts([...hold(one, 8), street(4, 16), one, two, ...hold(two, 8)]), []);
 });
-test("the four numbers", () => {
-  assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5 });
-  assert.deepEqual(features({ seconds: 31.4, cuts: [] }), { length: 31.4, gap: 31.4, first_change: 31.4, longest_still: 31.4 });
+test("the five numbers", () => {
+  assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5, opening_cuts: 1 });
+  assert.deepEqual(features({ seconds: 31.4, cuts: [] }), { length: 31.4, gap: 31.4, first_change: 31.4, longest_still: 31.4, opening_cuts: 0 });
+  assert.equal(features({ seconds: 9, cuts: [0.5, 3, 3.1] }).opening_cuts, 2); // a cut at exactly 3 seconds counts
 });
 test("the library numbers come from measured videos only, with the page's own sums", () => {
   const { videos, stats, tests } = L.measured, all = new Map(L.videos.map((v) => [v.id, v]));
@@ -113,7 +114,7 @@ test("the library numbers come from measured videos only, with the page's own su
   }
   const middle = (n) => { n.sort((a, b) => a - b); return (n[(n.length - 1) >> 1] + n[n.length >> 1]) / 2; };
   let count = 0;
-  for (const genre of ["story", "business", "explainer"]) for (const f of ["gap", "first_change", "longest_still", "length"]) {
+  for (const genre of ["story", "business", "explainer"]) for (const f of ["gap", "first_change", "longest_still", "length", "opening_cuts"]) {
     const of = (...types) => L.videos.filter((v) => v.genre === genre && types.includes(v.type) && videos[v.id]).map((v) => features(videos[v.id])[f]);
     const hits = of("breakout"), others = of("normal", "flop"), s = stats[genre][f];
     if (hits.length < 3 || others.length < 3) { assert.equal(s, null); continue; }
