@@ -41,7 +41,7 @@ A video without cuts: `first_change` shows "No cuts", opening rate 0, one shot.
 ```js
 { genre, a: { name, seconds, cuts, diagnosis }, b: { ... },
   rows: [{ key, label, a: "1.2 seconds", b: "0.6 seconds", faster: "a" | "b" | "same" | null }, ...],
-  // hook score, pacing score, opening_cuts, first_change, gap, longest_still, number of cuts (faster: null), length (faster: null)
+  // keys: hook, pacing ("72 out of 100"), opening_cuts, first_change, gap, longest_still, cuts (faster: null), length (faster: null)
   rhythm: { step: 5, a: [3, 2, 1], b: [4, 4] },  // cuts in each 5 seconds. A cut on a border belongs to the later step
   claims: [{ mark: "proven", text }] }           // 2 to 4 plain sentences with both numbers. No advice.
 ```
