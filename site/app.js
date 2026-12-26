@@ -3,6 +3,7 @@
   const EXAMPLES = ["What spacing do story videos have?", "How should I start an explainer?", "Why do small business videos go viral?", "Should I ask people to follow?"];
   const COMMAND = "npx --allow-git=root github:hi-konduit/archender";
   const TYPE = { breakout: "Breakout", famous: "Famous creator", normal: "Normal", flop: "Flop" };
+  const PAGES = ["answer", "library", "video", "check", "versus", "connect"]; // versus.js draws #versus, app.js shows it
   const TOPIC = { opening: "the opening", ending: "the ending", captions: "captions", sound: "sound", length: "length", editing: "editing and spacing", why: "why some get popular" };
   const byId = (id) => L.videos.find((v) => v.id === id);
   const clean = (title) => title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || title;
@@ -85,7 +86,8 @@
       el("div", { className: `one ${v.type}` },
         el("a", { className: "frame", href: link, target: "_blank", rel: "noopener" }, picture(v), el("span", { className: "play" }, "Watch on YouTube")),
         el("div", {},
-          el("button", { className: "plain", type: "button", onclick: () => (history.length > 1 ? history.back() : (location.hash = "library")) }, "Back"),
+          el("div", { className: "acts" }, el("button", { className: "plain", type: "button", onclick: () => (history.length > 1 ? history.back() : (location.hash = "library")) }, "Back"),
+            L.measured?.videos?.[id] ? el("a", { className: "plain", href: `#versus/${id}` }, "Compare mine with this") : ""),
           el("h1", { className: "small" }, clean(v.title)),
           el("p", { className: "lead" }, `${v.creator} · ${TYPE[v.type]}${v.sponsored ? " · Sponsored or gifted" : ""}`),
           el("dl", { className: "facts" }, ...facts.map(([k, n]) => el("div", { className: "card" }, el("dt", {}, k), el("dd", {}, n)))))),
@@ -127,7 +129,7 @@
   const KIND = { story: "Story", business: "Small business", explainer: "Explainer" };
   const same = (v) => ({ ...v, changes: v.cuts, length: v.seconds, gap: v.now.gap, measured: true }); // the row of a library video, with the cuts counted like yours
   let showIdeas = null;
-  globalThis.UI = { el, strip, row, claims, scale, clock, clean, same, KIND }; // for the other files that draw a part of the page
+  globalThis.UI = { el, strip, row, claims, scale, clock, clean, times, same, KIND }; // for the other files that draw a part of the page
 
   function showCheck() {
     show("check");
@@ -173,7 +175,7 @@
     const over = (e) => { e.preventDefault(); drop.classList.toggle("over-it", e.type === "dragover"); };
     for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (!$("check").hidden) e.preventDefault(); }); // a missed drop must not open the video instead of this page
     Object.assign($("check"), { ondragover: over, ondragleave: over, ondrop: (e) => { over(e); choose(e.dataTransfer.files[0]); } });
-    $("check").replaceChildren(el("h1", { className: "small" }, "Check mine"), el("p", { className: "lead" }, "See how the edit of your Short compares with real ones."), form, result, paste);
+    $("check").replaceChildren(el("h1", { className: "small" }, "Check mine"), el("p", { className: "lead" }, "See how the edit of your Short compares with real ones."), globalThis.VERSUS?.switchLinks("check"), form, result, paste);
   }
 
   function paintCheck(box, mine, file, preview) {
@@ -258,11 +260,12 @@
   }
 
   function show(id) {
-    for (const s of ["answer", "library", "video", "check", "connect"]) $(s).hidden = s !== id;
+    for (const s of PAGES) $(s).hidden = s !== id;
     $("ask").hidden = !["ask", "answer"].includes(id);
     document.body.classList.toggle("asked", id === "answer");
-    const tab = { answer: "ask", video: "library" }[id] || id;
+    const tab = { answer: "ask", video: "library", versus: "check" }[id] || id;
     document.querySelectorAll("nav a").forEach((a) => (a.dataset.page === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    document.querySelectorAll(".switch a").forEach((a) => (id !== "check" && id !== "versus" ? a.removeAttribute("aria-current") : a.getAttribute("href") === `#${id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   }
 
   function route() {
@@ -274,6 +277,7 @@
     else if (page === "video") { showVideo(value); scrollTo(0, 0); }
     else if (page === "library") { showLibrary(); scrollTo(0, 0); }
     else if (page === "check") { showCheck(); scrollTo(0, 0); }
+    else if (page === "versus") { show("versus"); globalThis.VERSUS?.open(value); scrollTo(0, 0); }
     else if (page === "connect") { showConnect(); scrollTo(0, 0); }
     else { $("q").value = ""; show("ask"); }
   }

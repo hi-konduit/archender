@@ -20,7 +20,7 @@ import { CHROMIUM, start } from "./browser/chromium.mjs";
 
 const CLIP = fileURLToPath(new URL("browser/clip.webm", import.meta.url));
 const SKIP = CHROMIUM ? false : "No Chromium on this computer (looked at CHROMIUM, /usr/bin/chromium, /usr/bin/chromium-browser, /usr/bin/google-chrome)";
-const SECTIONS = ["ask", "answer", "library", "video", "check", "connect"];
+const SECTIONS = ["ask", "answer", "library", "video", "check", "versus", "connect"];
 const WAIT = 30000; // for "Check mine" to read the clip, or to give up
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -43,8 +43,8 @@ const clean = (page, where) => assert.deepEqual(page.errors, [], `errors in the 
 // A missing YouTube picture swaps to its smaller one while it loads, so only the video's part of that address counts.
 // The line about connecting an AI comes a moment after the rest, so this waits for it.
 const result = (page) => page.until(`(() => {
-  if (!document.querySelector('#check > div a[href="#connect"]')) return "";
-  const copy = document.querySelector("#check > div").cloneNode(true);
+  if (!document.querySelector('#check > div[aria-live] a[href="#connect"]')) return "";
+  const copy = document.querySelector("#check > div[aria-live]").cloneNode(true);
   copy.querySelectorAll("video").forEach((v) => v.removeAttribute("src"));
   copy.querySelector(".timeline")?.remove(); // it fits itself to its width a moment later; ui-scores.test.mjs tests it
   copy.querySelectorAll("img").forEach((i) => i.setAttribute("src", i.src.replace(/[^/]+$/, "")));
@@ -60,6 +60,7 @@ test("every page shows its own part, fits the screen and has no errors", { skip:
     ["#", ["ask"], "ask", (p) => p.js(`document.querySelector("#hello h1").textContent`).then((t) => assert.match(t, /How are good Shorts made/))],
     ["#library", ["library"], "library", (p) => p.until(`document.querySelectorAll("#library .rows .row").length === 20`, 5000)],
     ["#check", ["check"], "check", (p) => p.until(`!!document.querySelector("#check .checkform button.go")`, 5000)],
+    ["#versus", ["versus"], "check", (p) => p.until(`document.querySelectorAll("#vs-ref option").length > 5`, 5000)],
     ["#connect", ["connect"], "connect", (p) => p.until(`!!document.querySelector("#connect .panel h1")`, 5000)],
     ["#video/QZcwFjPHT3Y", ["video"], "library", (p) => p.until(`document.querySelectorAll("#video .one h1").length === 1`, 5000)],
     // An answer keeps the question bar above it (#ask, shrunk to the bar), so both show.
