@@ -61,7 +61,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 3. `tools/build.py` counts the edits, compares breakouts with normal videos and flops, and writes `site/library.js`.
 4. `site/engine.js` matches a question to those counts. This part uses no AI.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
-6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 59 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
+6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
 7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, and `site/export.js` writes the report.
 8. `site/sound.js` decodes the sound in the browser and counts its loudness (ITU-R BS.1770) and its silent gaps. `site/signals.js` turns sound and movement into numbers, flags and tips. `site/timeline.js` draws the lanes.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
@@ -76,7 +76,8 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Gemini wrote the notes in several chats, and some notes have more detail than others. That can change the number of cuts it lists.
 - Talking speed is known for 32 videos, and for no story videos.
 - Nobody has checked the music notes.
-- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 18 that were not there. On 12 of those that were kept apart until the end it found 176 of 179 and added none. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 563 of 602 planned cuts. Most of the ones it misses are between two similar shots in the same place.
+- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 20 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
+- Check mine can't read some files downloaded from YouTube: the browser stops when it jumps to the middle of them. A fresh copy made with `ffmpeg` works.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
 - The library Shorts have no sound or movement numbers, because we no longer have their files. The page says "Not measured".
 - The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.

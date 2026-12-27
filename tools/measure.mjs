@@ -3,6 +3,8 @@
 // Usage: node tools/measure.mjs FOLDER [ID..]         measure ID.mp4 (or every library video) in FOLDER and print the cuts
 //        node tools/measure.mjs FOLDER --save [ID..]  the same, and put them in data/measured.json
 // After a change in site/measure.js, delete data/measured.json and save every video again.
+// Chromium can't jump to the middle of some files from YouTube ("I can't read this video"). A copy gives the same cuts and can be read:
+//        ffmpeg -i ID.mp4 -vf scale=540:-2 -c:v libx264 -crf 14 -g 15 -bf 0 -fps_mode passthrough -c:a copy COPY/ID.mp4
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

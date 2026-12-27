@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 await import("../site/library.js");
 await import("../site/measure.js");
 const { findCuts, features, changed, WIDE, TALL } = globalThis.MEASURE, L = globalThis.LIBRARY;
@@ -90,16 +92,51 @@ test("a new drawing on the same background is a cut", () => {
   assert.ok(changed(one, two) < 0.7, "the test picture has to stay mostly background");
   assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
 });
-// Two shots in the same street: the bricks above stay, what stands below is new. low: how many of the lower rows are new.
-const street = (n, low = 32) => paint((x, y) => {
-  if (y < 32) return x % 6 < 2 || y % 8 < 2 ? [40, 40, 40] : [150, 120, 100];
+// Two shots in the same street: the same bricks above, what stands below is new. low: how many of the lower rows are new.
+// aside: how far the bricks moved. The camera never stands in exactly the same place for two shots.
+const street = (n, low = 32, aside = 0) => paint((x, y) => {
+  if (y < 32) return (x + aside) % 6 < 2 || (y + aside) % 8 < 2 ? [40, 40, 40] : [150, 120, 100];
   return [0, 1, 2].map((c) => 32 + 0.75 * smooth(x, y, c, y < 32 + low ? n : 1));
 });
 test("two shots in the same place are a cut when all is still around it, but not during movement", () => {
-  const [one, two] = [street(1), street(4)];
+  const [one, two] = [street(1), street(4, 32, 2)];
   assert.ok(changed(one, two) >= 0.35 && changed(one, two) < 0.6, "the test picture has to change about half");
   assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)]), [10]);
-  assert.deepEqual(findCuts([...hold(one, 8), street(4, 16), one, two, ...hold(two, 8)]), []);
+  const near = street(4); // something big comes close, and the wall behind it stays
+  assert.deepEqual(findCuts([...hold(one, 8), street(4, 16), one, near, ...hold(near, 8)]), []);
+});
+// A street seen from two places. The light and the colours are the same in both, and the sky stays.
+const town = (x, y) => (y < 20 ? [120, 170, 230] : smooth(x, y, 0, 3) > 128 ? [100, 70, 55] : [190, 150, 120]);
+const seen = (left, { who = 0, caption = 0 } = {}) => paint((x, y) => {
+  if (caption && y >= 48 && y < 54) return (x + caption * 5) % 6 < 3 ? [255, 255, 255] : [0, 0, 0];
+  if (who && x >= 4 + who && x < 20 + who && y >= 24 && y < 60) return [60 + 5 * (y % 20), 130, 60];
+  return town(x + left, y);
+});
+test("a cut to a similar shot in the same place and light is found", () => {
+  const [one, two] = [seen(0), seen(14)];
+  assert.ok(changed(one, two) >= 0.25 && changed(one, two) < 0.8, `the pictures have to share the sky: ${changed(one, two)}`);
+  assert.deepEqual(findCuts([...hold(one, 10), ...hold(two, 10)], { 10: [one, one] }), [10]);
+});
+test("somebody in another pose, or a caption that pops in, is not a cut", () => {
+  assert.deepEqual(findCuts([...hold(seen(0, { who: 1 }), 10), ...hold(seen(0, { who: 9 }), 10)]), []);
+  assert.deepEqual(findCuts([...hold(seen(0), 10), ...hold(seen(0, { caption: 1 }), 10), ...hold(seen(0), 10)]), []);
+});
+// 0.7 seconds of real pictures around moments in our own Reels, read by eye from the film (tests/reels.bin.gz).
+const REELS = (() => {
+  const file = gunzipSync(readFileSync(new URL("reels.bin.gz", import.meta.url))), start = file.indexOf("\n") + 1, size = WIDE * TALL * 3;
+  return JSON.parse(file.subarray(0, start)).map((clip, n) => {
+    const now = new Uint8Array(size), pictures = [];
+    for (let i = 0; i < 22; i++) {
+      const from = start + (n * 22 + i) * size;
+      for (let k = 0; k < size; k++) now[k] = i ? now[k] + file[from + k] : file[from + k];
+      pictures.push(paint((x, y) => now.subarray((y * WIDE + x) * 3, (y * WIDE + x) * 3 + 3)));
+    }
+    const closer = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 1, [pictures[3 * i + 1], pictures[3 * i + 2]]]));
+    return { ...clip, cuts: findCuts(pictures.filter((_, i) => i % 3 === 0), closer) };
+  });
+})();
+for (const { film, second, cut, cuts } of REELS) test(`real Reel "${film}" at ${second} s: ${cut ? "a cut between two similar shots" : "the same shot goes on, no cut"}`, () => {
+  assert.equal(cuts.some((at) => Math.abs(at - 4) <= 1), cut, String(cuts)); // some clips hold the next real cut too
 });
 test("the five numbers", () => {
   assert.deepEqual(features({ seconds: 20, cuts: [2, 5.5, 13] }), { length: 20, gap: 5, first_change: 2, longest_still: 7.5, opening_cuts: 1 });
