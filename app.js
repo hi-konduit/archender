@@ -3,7 +3,7 @@
   const EXAMPLES = ["What spacing do story videos have?", "How should I start an explainer?", "Why do small business videos go viral?", "Should I ask people to follow?"];
   const COMMAND = "npx --allow-git=root github:hi-konduit/archender";
   const TYPE = { breakout: "Breakout", famous: "Famous creator", normal: "Normal", flop: "Flop" };
-  const PAGES = ["answer", "library", "video", "check", "versus", "connect"]; // versus.js draws #versus, app.js shows it
+  const PAGES = ["answer", "library", "video", "check", "versus", "packs", "connect"]; // versus.js and packs-page.js draw their page, app.js shows it
   const TOPIC = { opening: "the opening", ending: "the ending", captions: "captions", sound: "sound", length: "length", editing: "editing and spacing", why: "why some get popular" };
   const byId = (id) => L.videos.find((v) => v.id === id);
   const clean = (title) => title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || title;
@@ -144,21 +144,21 @@
       file = next; name.textContent = next.name; say.textContent = "";
     }
     const drop = el("label", { className: "drop", htmlFor: "file" }, input, name, el("span", { className: "note" }, "Up to 3 minutes. Your video stays on this computer."));
-    const kinds = el("fieldset", { className: "kinds" }, el("legend", {}, "What kind of video is it?"),
-      ...Object.entries(KIND).map(([g, n]) => el("label", {}, el("input", { type: "radio", name: "kind", value: g, checked: g === "story" }), el("span", {}, n))));
+    const against = PACKPAGE.select("bench"), kinds = el("div", { className: "libpick" }, el("label", { htmlFor: "bench" }, "Compare it with"), against,
+      el("p", { className: "note" }, "Not your kind of video? ", el("a", { href: "#packs" }, "Make a reference pack"), " from 2 to 5 videos you admire."));
     const form = el("form", { className: "card checkform", onsubmit: async (e) => {
       e.preventDefault();
       if (busy) return;
       if (!file) { say.textContent = "Choose a video file first."; return; }
       if (file.type && !file.type.startsWith("video/")) { say.textContent = "That is not a video file. Choose another one."; return; }
-      const picked = file, kind = form.elements.kind.value, typed = line.value;
+      const picked = file, kind = PACKS.bench(against.value, L), typed = line.value;
       busy = start.disabled = input.disabled = true; bar.hidden = false; bar.value = 0; say.textContent = "Measuring your video on this computer…"; result.replaceChildren(); showIdeas = null;
       try {
         if (!globalThis.MEASURE) throw new Error("The measuring code did not load. Reload this page.");
-        const { seconds, cuts } = await MEASURE.file(picked, (part) => { bar.value = part; });
+        const video = await SIGNALS.file(picked, (part) => { bar.value = part; });
         if (preview) URL.revokeObjectURL(preview);
         preview = URL.createObjectURL(picked);
-        paintCheck(result, C.compare({ seconds, cuts }, kind, typed, L), picked, preview);
+        paintCheck(result, C.compare({ seconds: video.seconds, cuts: video.cuts }, kind, typed, L), video, picked, preview);
         say.textContent = "Done. Your result is below.";
         if (location.hash === "#check") result.scrollIntoView({ block: "start" });
       } catch (err) { say.textContent = err.message; }
@@ -175,29 +175,30 @@
     const over = (e) => { e.preventDefault(); drop.classList.toggle("over-it", e.type === "dragover"); };
     for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (!$("check").hidden) e.preventDefault(); }); // a missed drop must not open the video instead of this page
     Object.assign($("check"), { ondragover: over, ondragleave: over, ondrop: (e) => { over(e); choose(e.dataTransfer.files[0]); } });
-    $("check").replaceChildren(el("h1", { className: "small" }, "Check mine"), el("p", { className: "lead" }, "See how the edit of your Short compares with real ones."), globalThis.VERSUS?.switchLinks("check"), form, result, paste);
+    $("check").replaceChildren(el("h1", { className: "small" }, "Check mine"), el("p", { className: "lead" }, "See how the edit of your Short compares with real ones, or with creators you admire."), globalThis.VERSUS?.switchLinks("check"), form, result, paste);
   }
 
-  function paintCheck(box, mine, file, preview) {
-    const shown = mine.examples.map(same), longest = Math.max(mine.seconds, ...shown.map((v) => v.length)), cuts = mine.cuts.length;
+  function paintCheck(box, mine, video, file, preview) {
+    const signals = SIGNALS.report(video, mine.pack?.videos);
+    const shown = mine.pack ? mine.pack.videos.map(PACKPAGE.asRow) : mine.examples.map(same), longest = Math.max(mine.seconds, ...shown.map((v) => v.length)), cuts = mine.cuts.length;
     const yours = el("div", { className: "card row mine" }, el("video", { src: `${preview}#t=0.1`, muted: true, playsInline: true, preload: "metadata", "aria-hidden": "true" }),
       el("span", { className: "body" },
         el("span", { className: "top" }, el("span", { className: "title" }, file.name), el("span", { className: "pill" }, "Your video")),
-        el("span", { className: "meta" }, `${KIND[mine.genre]} · ${cuts} cut${cuts === 1 ? "" : "s"}`),
+        el("span", { className: "meta" }, `${mine.genre ? `${KIND[mine.genre]} · ` : ""}${cuts} cut${cuts === 1 ? "" : "s"}`),
         strip({ type: "mine", changes: mine.cuts, length: mine.seconds }, longest), scale(mine.now && cuts ? `New shot every ${mine.now.gap} s` : "", `${clock(mine.seconds)} long`)));
     const ideas = el("div", {});
-    const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.genre, L);
+    const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.pack || mine.genre, L);
     const today = new Date(), pad = (n) => String(n).padStart(2, "0");
-    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, line: mine.line,
+    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, line: mine.line,
       made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, claims: mine.claims, notes: mine.notes, examples: mine.examples };
-    box.replaceChildren(el("h2", { className: "over" }, shown.length ? "Your edit next to real Shorts" : "Your edit"),
+    box.replaceChildren(el("h2", { className: "over" }, mine.pack ? `Your edit next to “${mine.pack.name}”` : shown.length ? "Your edit next to real Shorts" : "Your edit"),
       el("p", { className: "note over" }, `Each line is a cut.${shown.length ? " All strips use the same time scale." : ""}`),
-      el("div", { className: "rows" }, yours, ...shown.map((v) => row(v, longest))),
-      ...(diagnosis ? [globalThis.PANEL.diagnosis(diagnosis, preview)] : []),
+      el("div", { className: "rows" }, yours, ...shown.map((v, i) => (v.id ? row(v, longest) : PACKPAGE.row(v, longest, i)))),
+      globalThis.PANEL.diagnosis(diagnosis, preview, video, signals),
       el("div", { className: "card" }, el("h2", {}, "What the numbers say"), mine.missing ? el("p", {}, mine.text) : claims(mine.claims), ...mine.notes.map((t) => el("p", { className: "note" }, t))),
       el("div", { className: "card" }, el("h2", {}, "Keep this report"), el("p", {}, "The file is made on this computer. Nothing is uploaded."), globalThis.PANEL.exports(report)),
       ideas);
-    showIdeas = mine.missing ? null : () => offerIdeas(ideas, mine, file);
+    showIdeas = mine.missing || !mine.genre ? null : () => offerIdeas(ideas, mine, file);
     showIdeas?.();
   }
 
@@ -263,9 +264,9 @@
     for (const s of PAGES) $(s).hidden = s !== id;
     $("ask").hidden = !["ask", "answer"].includes(id);
     document.body.classList.toggle("asked", id === "answer");
-    const tab = { answer: "ask", video: "library", versus: "check" }[id] || id;
+    const tab = { answer: "ask", video: "library", versus: "check", packs: "check" }[id] || id;
     document.querySelectorAll("nav a").forEach((a) => (a.dataset.page === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-    document.querySelectorAll(".switch a").forEach((a) => (id !== "check" && id !== "versus" ? a.removeAttribute("aria-current") : a.getAttribute("href") === `#${id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    document.querySelectorAll(".switch a").forEach((a) => (!["check", "versus", "packs"].includes(id) ? a.removeAttribute("aria-current") : a.getAttribute("href") === `#${id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   }
 
   function route() {
@@ -276,7 +277,8 @@
     if (page === "q" && value) { $("q").value = value; showAnswer(value); }
     else if (page === "video") { showVideo(value); scrollTo(0, 0); }
     else if (page === "library") { showLibrary(); scrollTo(0, 0); }
-    else if (page === "check") { showCheck(); scrollTo(0, 0); }
+    else if (page === "check") { showCheck(); if (value) PACKPAGE.choose($("bench"), value); scrollTo(0, 0); }
+    else if (page === "packs") { show("packs"); PACKPAGE.open(); scrollTo(0, 0); }
     else if (page === "versus") { show("versus"); globalThis.VERSUS?.open(value); scrollTo(0, 0); }
     else if (page === "connect") { showConnect(); scrollTo(0, 0); }
     else { $("q").value = ""; show("ask"); }

@@ -22,6 +22,10 @@
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
 
+  const MOVED = 30; // colour difference (red, green and blue together) that counts as a changed pixel
+  const SAME_PICTURE = 5; // most of the picture, in percent, that may change while it still counts as standing still
+  const STILL = 4; // seconds without movement that get a flag (it has to be longer than this)
+
   // How much of picture b is new: the share of its 48 pieces that are not in a, near the same place.
   // Moving things and small captions change a few pieces. A cut changes most of them.
   function changed(a, b) {
@@ -170,6 +174,27 @@
     return groups.filter((g) => inside(g) && !same(g)).map((g) => g.start);
   }
 
+  // How much of the picture changes, from 0 to 100: the share of its pixels that get a clearly different colour.
+  function moved(a, b) {
+    let count = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > MOVED) count++;
+    return 100 * count / (WIDE * TALL);
+  }
+  // One number for every tenth of a second: how much changed since the picture before it.
+  const motion = (frames) => frames.map((f, i) => (i ? Math.round(moved(frames[i - 1], f)) : 0));
+
+  // Stretches of more than 4 seconds in which the picture stays the same as its first moment. Slow zooms, talking people and new captions change it.
+  function stills(frames, seconds = frames.length / RATE) {
+    const out = [];
+    for (let from = 0; from < frames.length - STILL * RATE;) {
+      let to = from + 1;
+      while (to < frames.length && moved(frames[from], frames[to]) <= SAME_PICTURE) to++;
+      const end = to === frames.length ? seconds : to / RATE;
+      if (end - from / RATE > STILL) { out.push({ from: from / RATE, to: round(end) }); from = to; } else from++;
+    }
+    return out;
+  }
+
   const wait = (video, event, start) => new Promise((resolve, reject) => {
     const done = (result, value) => {
       clearTimeout(timer);
@@ -236,7 +261,7 @@
     const url = typeof source === "string" ? source : URL.createObjectURL(source);
     try {
       const { frames, closer, seconds, width, height } = await read(url, onProgress);
-      return { seconds, cuts: findCuts(frames, closer).map((i) => i / RATE), width, height };
+      return { seconds, cuts: findCuts(frames, closer).map((i) => i / RATE), width, height, motion: motion(frames), still: stills(frames, seconds) };
     } finally {
       if (url !== source) URL.revokeObjectURL(url);
     }
@@ -254,5 +279,5 @@
     };
   }
 
-  globalThis.MEASURE = { file, read, findCuts, features, changed, WIDE, TALL };
+  globalThis.MEASURE = { file, read, findCuts, features, changed, motion, stills, WIDE, TALL };
 })();

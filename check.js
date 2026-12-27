@@ -55,8 +55,27 @@
     return { out, hinted };
   }
 
-  // mine = { seconds, cuts } from measure.js. line = what the person typed, or "".
+  // A pack instead of a genre: only counted facts. 2 to 5 videos can show how somebody edits, not why people watch it.
+  function comparePack(mine, pack, line) {
+    const now = globalThis.MEASURE.features(mine), videos = pack ? pack.videos.map((v) => globalThis.MEASURE.features(v)) : [];
+    const range = (f) => {
+      const s = known(videos.map((v) => v[f])), show = E.FEATURES[f].show;
+      return !s.length ? "" : s[0] === s.at(-1) ? ` All ${s.length} videos in “${pack.name}”: ${show(s[0])}.` : ` The ${s.length} videos in “${pack.name}” go from ${s[0]} to ${show(s.at(-1))}, and their middle is ${show(middle(s))}.`;
+    };
+    const parts = mine.cuts.length ? PARTS : ["gap", "length"];
+    return {
+      ...mine, genre: null, pack, line: line.trim(), now, examples: [],
+      claims: parts.map((f) => ({ mark: "proven", text: `${!mine.cuts.length && f === "gap" ? "We found no cuts in your video." : YOURS[f](E.FEATURES[f].show(now[f]))}${range(f)}` })),
+      notes: [
+        pack ? `Compared with the ${pack.videos.length} videos in this pack. That is enough to see how somebody edits. It can't show why their videos get views.` : "Measured on its own. Pick a kind of Short or a reference pack to compare it with something.",
+        "A computer counted the cuts. It can miss slow fades, slides, drawings that change, small jumps and shots of 0.2 seconds or less, and very fast movement can look like a cut.",
+      ],
+    };
+  }
+
+  // mine = { seconds, cuts } from measure.js. genre: a genre of the library, a pack (see packs.js) or null for no comparison. line = what the person typed, or "".
   function compare(mine, genre, line, library) {
+    if (typeof genre !== "string") return comparePack(mine, genre, line);
     const all = globalThis.MEASURE ? measured(genre, library) : [], hits = all.filter(isHit), others = all.filter(isOther);
     const base = { ...mine, genre, line: line.trim(), claims: [], notes: [], examples: [] };
     if (!hits.length || !others.length) return { ...base, missing: true, text: "The measurements of the library videos are missing, so there is nothing to compare yours with." };
