@@ -24,7 +24,7 @@
 
   // The small switch under the title, shaped like the pills in .filters.
   const switchLinks = (open) => UI.el("div", { className: "filters switch", role: "navigation", "aria-label": "Check pages" },
-    ...[["check", "Against real Shorts"], ["versus", "Two videos side by side"]].map(([p, text]) => UI.el("a", { href: `#${p}`, ...(p === open ? { "aria-current": "page" } : {}) }, text)));
+    ...[["check", "Check one video"], ["versus", "Two side by side"], ["packs", "Reference packs"]].map(([p, text]) => UI.el("a", { href: `#${p}`, ...(p === open ? { "aria-current": "page" } : {}) }, text)));
 
   // One file field, like the one on the check page. value = the chosen file.
   function picker(act, inputId, fallback, note) {
@@ -53,15 +53,29 @@
     const select = UI.el("select", { id: "vs-ref", onchange: () => (say.textContent = "") });
     const libBox = UI.el("div", { className: "libpick" }, UI.el("label", { htmlFor: "vs-ref" }, "A Short from the library"), select);
     const fileBox = UI.el("div", { className: "libpick" }, dropB.drop);
-    const sourceInputs = [["library", "A Short from the library"], ["file", "Another file"]].map(([value, text]) => UI.el("input", { type: "radio", name: "vs-source", value, checked: value === "library" }));
+    const SOURCES = [["library", "A Short from the library"], ["file", "Another file"], ["pack", "A video from a pack"]];
+    const bench = globalThis.PACKPAGE.select("vs-bench");
+    fileBox.append(UI.el("label", { htmlFor: "vs-bench" }, "Score both next to"), bench);
+    const packRef = UI.el("select", { id: "vs-pack", className: "pick", onchange: () => (say.textContent = "") });
+    const packBox = UI.el("div", { className: "libpick" }, UI.el("label", { htmlFor: "vs-pack" }, "A video from a pack"), packRef,
+      UI.el("p", { className: "note" }, "Both videos are scored next to that pack. ", UI.el("a", { href: "#packs" }, "Make a pack"), "."));
+    const fillPacks = () => {
+      const before = packRef.value;
+      packRef.replaceChildren(...[...PACKS.own(), ...PACKS.starters(L)].map((p) => UI.el("optgroup", { label: p.name }, ...p.videos.map((v, i) => UI.el("option", { value: `${p.id}/${i}` }, v.name)))));
+      if ([...packRef.options].some((o) => o.value === before)) packRef.value = before; else packRef.selectedIndex = 0;
+    };
+    fillPacks();
+    addEventListener("packschange", fillPacks);
+    const sourceInputs = SOURCES.map(([value, text]) => UI.el("input", { type: "radio", name: "vs-source", value, checked: value === "library" }));
     const sources = UI.el("fieldset", { className: "kinds", "aria-label": "Compare it with" },
-      ...sourceInputs.map((input, i) => UI.el("label", {}, input, UI.el("span", {}, ["A Short from the library", "Another file"][i]))));
+      ...sourceInputs.map((input, i) => UI.el("label", {}, input, UI.el("span", {}, SOURCES[i][1]))));
     const form = UI.el("form", { className: "card checkform" });
     const kindInputs = Object.entries(UI.KIND).map(([g, n]) => UI.el("input", { type: "radio", name: "vs-kind", value: g, checked: g === kind, onchange: () => { kind = g; fill(); } }));
     const kindsBox = UI.el("fieldset", { className: "kinds" }, UI.el("legend", {}, "What kind of videos are they?"), ...kindInputs.map((input) => UI.el("label", {}, input, UI.el("span", {}, UI.KIND[input.value]))));
     const go = UI.el("button", { className: "go" }, "Compare them"), result = UI.el("div", { className: "vsresult", "aria-live": "polite" });
-    const usingFile = () => sourceInputs.find((r) => r.checked).value === "file";
-    const sync = () => { libBox.hidden = usingFile(); fileBox.hidden = !usingFile(); };
+    libBox.prepend(kindsBox);
+    const source = () => sourceInputs.find((r) => r.checked).value, usingFile = () => source() === "file";
+    const sync = () => { libBox.hidden = source() !== "library"; fileBox.hidden = !usingFile(); packBox.hidden = source() !== "pack"; };
     const setSource = (value) => { sourceInputs.forEach((r) => (r.checked = r.value === value)); sync(); };
     dropB.after = () => { if (!usingFile()) setSource("file"); say.textContent = ""; }; // a file dropped on B means the second video is a file
     sources.onchange = () => { sync(); say.textContent = ""; };
@@ -87,18 +101,20 @@
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (busy) return;
-      const fileB = usingFile(), ref = select.value, useKind = kind;
-      const bad = error(dropA.value) || (fileB ? (dropB.value ? error(dropB.value) : "Choose a video file first.") : !measured(ref) ? "Pick a library video first." : "");
+      const from = source(), fileB = from === "file", ref = select.value, at = packRef.value.lastIndexOf("/"), pack = from === "pack" ? PACKS.bench(packRef.value.slice(0, at), L) : null;
+      const useKind = fileB ? PACKS.bench(bench.value, L) : pack || kind;
+      const bad = error(dropA.value) || (fileB ? (dropB.value ? error(dropB.value) : "Choose a video file first.") : from === "pack" ? (pack ? "" : "Pick a video from a pack first.") : !measured(ref) ? "Pick a library video first." : "");
       if (bad) { say.textContent = bad; return; }
       const first = dropA.value, second = dropB.value; // the files as they were when the button was pressed
       work(true); bar.hidden = false; bar.value = 0;
       try {
         if (!globalThis.MEASURE) throw new Error("The measuring code did not load. Reload this page.");
-        const measure = async (file, text, from, to) => { say.textContent = text; return MEASURE.file(file, (part) => { bar.value = from + (to - from) * part; }); };
+        const measure = async (file, text, from, to) => { say.textContent = text; return SIGNALS.file(file, (part) => { bar.value = from + (to - from) * part; }); };
         const gotA = await measure(first, WORKING[0], 0, fileB ? 0.5 : 1);
-        const fromA = { name: first.name, ...gotA };
+        const fromA = { ...gotA, name: first.name };
         let fromB, typeB, labelB;
-        if (fileB) { const gotB = await measure(second, WORKING[1], 0.5, 1); fromB = { name: second.name, ...gotB }; typeB = "mine"; }
+        if (fileB) { const gotB = await measure(second, WORKING[1], 0.5, 1); fromB = { ...gotB, name: second.name }; typeB = "mine"; }
+        else if (pack) { fromB = pack.videos[Number(packRef.value.slice(at + 1))]; typeB = "normal"; labelB = `From “${pack.name}”`; }
         else { const v = measured(ref), { seconds, cuts } = L.measured.videos[ref]; fromB = { name: UI.clean(v.title), seconds, cuts }; typeB = v.type; labelB = TYPE[v.type]; }
         bar.value = 1;
         paint(result, { a: fromA, b: fromB, typeB, labelB }, useKind);
@@ -107,34 +123,40 @@
       } catch (err) { say.textContent = err.message; }
       work(false); bar.hidden = true;
     };
-    form.append(UI.el("h2", {}, "Your video"), dropA.drop, kindsBox, UI.el("h2", {}, "Compare with"), sources, libBox, fileBox, go, bar, say);
+    form.append(UI.el("h2", {}, "Your video"), dropA.drop, UI.el("h2", {}, "Compare with"), sources, libBox, fileBox, packBox, go, bar, say);
     for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (!box.hidden) e.preventDefault(); }); // a missed drop must not open the video instead of this page
     box.ondrop = (e) => dropA.drop.ondrop(e); // dropped beside both fields: it is your video
     box.replaceChildren(UI.el("h1", { className: "small" }, "Side by side"),
-      UI.el("p", { className: "lead" }, "Put two edits next to each other: your video and a real Short, or another file of yours."), switchLinks("versus"), form, result);
+      UI.el("p", { className: "lead" }, "Put two edits next to each other: your video and a real Short, another file, or a video from a pack."), switchLinks("versus"), form, result);
   }
 
   // The result, top to bottom: strips on one time scale, the table, the rhythm, the claims, the meaning and the report card.
   function paint(result, { a, b, typeB, labelB }, useKind) {
     const versus = R.versus(a, b, useKind, L), longest = Math.max(a.seconds, b.seconds), panel = globalThis.PANEL, meaning = versus.a.diagnosis ?? versus.b.diagnosis;
+    // Sound and movement under the cuts of a side, on the same time scale.
+    const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
+    const lanes = (v) => { const s = v.signals, count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
+      return !s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured for library videos.")] : [
+        lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.`, s.sound.quiet) : ""),
+        lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]; };
     const side = (tag, v, type, name, note) => UI.el("div", { className: `vsside ${type}` },
       UI.el("p", { className: "vstop" }, UI.el("span", { className: "pill" }, tag), UI.el("span", { className: "title" }, name)),
-      UI.strip({ type, changes: v.cuts, length: v.seconds }, longest), UI.scale(note, `${UI.clock(v.seconds)} long`));
+      UI.strip({ type, changes: v.cuts, length: v.seconds }, longest), ...lanes(v), UI.scale(note, `${UI.clock(v.seconds)} long`));
     const cell = (text, fast) => UI.el("td", {}, UI.el("span", { className: "vsval" }, text), fast ? UI.el("span", { className: "vsfast" }, "Faster") : null);
     const table = UI.el("table", { className: "vstable" },
       UI.el("caption", { className: "hidden" }, "Both videos, one row after the other. “Faster” marks the faster side."),
       UI.el("thead", {}, UI.el("tr", {}, UI.el("th", { scope: "col" }, UI.el("span", { className: "hidden" }, "Measure")), UI.el("th", { scope: "col" }, "A"), UI.el("th", { scope: "col" }, "B"))),
       UI.el("tbody", {}, ...versus.rows.map((r) => UI.el("tr", { className: BIG.includes(r.key) ? "bigscore" : "" }, UI.el("th", { scope: "row" }, r.label), cell(r.a, r.faster === "a"), cell(r.b, r.faster === "b")))));
     const keep = panel ? UI.el("div", { className: "card" }, UI.el("h2", {}, "Keep this report"), UI.el("p", {}, "The file is made on this computer. Nothing is uploaded."),
-      panel.exports({ kind: "versus", made: today(), versus })) : "";
+      panel.exports({ kind: "versus", made: today(), versus, alone: !useKind })) : "";
     result.replaceChildren(UI.el("div", { className: "versus" },
-      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, "Each line is a cut. Both strips use the same time scale."),
+      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, `Each line is a cut. Both videos use the same time scale.${[versus.a, versus.b].some((v) => v.signals?.sound?.quiet.length || v.signals?.still.length) ? " The marked parts are dead air, or a picture that stays still." : ""}`),
       UI.el("div", { className: "card vsstrips" }, side("A", versus.a, "mine", a.name, ""), side("B", versus.b, typeB, b.name, labelB || "")),
       UI.el("div", { className: "card" }, UI.el("h2", {}, "Numbers side by side"),
-        UI.el("p", { className: "note" }, "Both videos are compared with the same kind of Shorts. “Faster” means more cuts in the opening or shorter waits, never better."), table),
+        UI.el("p", { className: "note" }, "The scores compare both videos with the same group. “Faster” means more cuts in the opening or shorter waits, never better."), table),
       rhythm(versus.rhythm, typeB === "breakout"),
       UI.el("div", { className: "card" }, UI.el("h2", {}, "What the numbers say"), UI.claims(versus.claims)),
-      UI.el("p", { className: meaning ? "note meaning" : "note" }, meaning ? meaning.meaning : "The measurements of the library videos are missing, so there are no scores."),
+      UI.el("p", { className: meaning ? "note meaning" : "note" }, meaning ? meaning.meaning : useKind ? "The measurements of the library videos are missing, so there are no scores." : "You chose no comparison, so there are no scores."),
       keep));
   }
 

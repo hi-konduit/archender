@@ -183,12 +183,12 @@ async function connect(wsUrl, targetId, base) {
       await input(["Input.dispatchKeyEvent", { type: key.text ? "keyDown" : "rawKeyDown", ...common, ...(key.text && { text: key.text }) }],
         ["Input.dispatchKeyEvent", { type: "keyUp", ...common }]);
     },
-    // Gives the file input a file, as if the person had chosen it. The onchange handler runs as usual.
+    // Gives the file input a file (or a list of files), as if the person had chosen it. The onchange handler runs as usual.
     async file(selector, path) {
       const { root } = await send("DOM.getDocument", { depth: 0 });
       const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector });
       if (!nodeId) throw new Error(`No file input: ${selector}`);
-      await send("DOM.setFileInputFiles", { nodeId, files: [path] });
+      await send("DOM.setFileInputFiles", { nodeId, files: [].concat(path) });
     },
     // Saves a PNG of what the tab shows now, or of the whole page when full is true.
     async shot(path, full = false) {

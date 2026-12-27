@@ -7,7 +7,9 @@ Ask how popular YouTube Shorts are made. Get a short answer, with the videos beh
 - **Ask a question**, like "What spacing do story videos have?"
 - **See the edit.** Each video has a strip that shows every moment when something new appears, plus its captions, sound, first line and ending.
 - **Check your own video.** Choose a video file and see its cuts next to real Shorts. The video stays on your computer.
-- **Put two videos side by side.** Your video and a real Short, or two files of yours.
+- **Make your own benchmark.** Choose 2 to 5 videos of any creator, in any niche, and compare your edits with theirs.
+- **Find the weak spots.** Silent gaps, a flat opening and a picture that stands still are marked on a timeline.
+- **Put two videos side by side.** Your video and a real Short, another file, or a video from a pack.
 - **Know what is real.** Every claim is marked "Proven" (counted from the videos) or "Guess" (what the numbers may mean).
 
 ## Try it
@@ -30,17 +32,25 @@ The AI picks which counted facts fit your question, and writes the guesses. It c
 
 ## Check mine
 
-Choose **Check mine**, pick your video (up to 3 minutes) and say what kind it is. Your browser finds the cuts, and ArchEnder puts them next to library videos measured by the same code. This needs no AI and no key.
+Choose **Check mine**, pick your video (up to 3 minutes) and what to compare it with: real Shorts from the library, a reference pack, or nothing. Your browser finds the cuts, and ArchEnder puts them next to the other videos, measured by the same code. This needs no AI and no key.
 
 You also get:
 
-- **A hook score and a pacing score**, from 0 to 100. The hook score uses the cuts in the first 3 seconds and the moment of the first cut. The pacing score uses the time between cuts and the longest shot. A score says how fast your video is cut next to the measured breakouts, normal videos and flops of the same kind. It does not say how good the video is or how many views it will get.
-- **A cut timeline.** Press a line to jump to that cut in your video. The arrow keys move between the lines.
+- **A hook score and a pacing score**, from 0 to 100. The hook score uses the cuts in the first 3 seconds and the moment of the first cut. The pacing score uses the time between cuts and the longest shot. A score says how fast your video is cut next to the measured breakouts, normal videos and flops of the same kind, or to the videos in your pack. It does not say how good the video is or how many views it will get.
+- **An edit timeline** with three lanes: cuts, sound and movement. Drag over it to move the player. Press a line to jump to that cut.
+- **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, and a picture that stays the same for more than 4 seconds. Press one to jump to it and read a tip.
+- **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes.
 - **A report** to save as Markdown or JSON. It is made on your computer.
 
-**Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers and the cuts in every 5 seconds. Pick a library video or a second file.
+**Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack.
 
-With a key you can also ask the AI for ideas. It then gets about 12 small still pictures, the numbers and the first line you typed. Nothing is sent before you press the button. The AI only writes guesses.
+## Reference packs
+
+At the top of **Check mine**, choose **Reference packs**. Give the pack a name, choose 2 to 5 video files and press **Measure and save**. A pack holds only numbers and file names, never the videos. It is saved in this browser. Save it as a `.json` file to use it in another browser or to share it. The file names are in that file too.
+
+There are 6 starter packs, made from the real Shorts in the library.
+
+With a key you can also ask the AI for ideas when you compare with library Shorts. It then gets about 12 small still pictures, the numbers and the first line you typed. Nothing is sent before you press the button. The AI only writes guesses.
 
 ArchEnder can't fetch a video from a YouTube link. Choose the file.
 
@@ -53,7 +63,9 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
 6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 59 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
 7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, and `site/export.js` writes the report.
-8. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
+8. `site/sound.js` decodes the sound in the browser and counts its loudness (ITU-R BS.1770) and its silent gaps. `site/signals.js` turns sound and movement into numbers, flags and tips. `site/timeline.js` draws the lanes.
+9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
+10. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
 
 A difference is called a weak hint only if shuffling the videos gives one that big less than 5 times in 100. Even then it is marked "Guess".
 
@@ -66,6 +78,11 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Nobody has checked the music notes.
 - Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 18 that were not there. On 12 of those that were kept apart until the end it found 176 of 179 and added none. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 563 of 602 planned cuts. Most of the ones it misses are between two similar shots in the same place.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
+- The library Shorts have no sound or movement numbers, because we no longer have their files. The page says "Not measured".
+- The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.
+- Dead air means almost no sound at all. A pause in the talking with music under it is not found.
+- 2 to 5 videos show how somebody edits. They can't show why their videos get views.
+- Packs belong to one browser and one address. The web page and the program on your computer do not share them.
 - Check mine has no numbers for 1 breakout, because it could not be measured. It does not use famous videos in its claims or scores.
 
 ## Change it
@@ -78,6 +95,8 @@ node --test tests/*.mjs    # check the answers and the pages
 The page tests need Node.js 22 or newer and Chromium or Chrome. Set `CHROMIUM` to its path if it is not found. Without a browser they are skipped.
 
 The web page is the `site/` folder on the `gh-pages` branch. To update it: `git subtree push --prefix site origin gh-pages`.
+
+ArchEnder is under the [MIT License](LICENSE). That covers our code and notes, not the YouTube videos.
 
 The font is [Plus Jakarta Sans](site/fonts/OFL.txt), under the SIL Open Font License.
 

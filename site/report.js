@@ -20,6 +20,14 @@
   const shown = (key, value, cuts) => (key === "first_change" && !cuts.length ? "No cuts" : SHOW[key](value));
   const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
 
+  // A pack (see packs.js) instead of a genre: its 2 to 5 videos are the ones to stand next to.
+  const packPool = (pack) => pack.videos.map((v) => ({ ...v, now: M.features(v) }));
+  function packPart(key, mine, now, all) {
+    const values = all.map((v) => v.now[key]).sort((a, b) => a - b), low = values[0], high = values.at(-1), middle = C.middle(values), show = SHOW[key];
+    return { key, label: LABELS[key], value: now[key], show: shown(key, now[key], mine.cuts), rank: rank(now[key], values, key), low, high, middle,
+      showRange: low === high ? show(low) : `${round1(low)} to ${show(high)}, middle ${round1(middle)}`, luck: null };
+  }
+
   // The measured breakouts, normal videos and flops of one genre. Famous creators are left out.
   const pool = (genre, library) => (E.GENRES[genre] ? C.measured(genre, library).filter((v) => isHit(v) || isOther(v)) : []);
 
@@ -54,21 +62,25 @@
       ? `Breakouts and the others differ in ${named}, which is only a weak hint.` : "In our videos, these numbers do not separate the breakouts from the others."}`;
   }
 
-  // diagnose({ seconds, cuts }, genre, library): null without measurements, or without breakouts and others.
+  const packMeaning = (pack) => `A score says how fast a video is cut next to the ${pack.videos.length} videos in “${pack.name}”. With so few videos it moves in big steps. It does not say how good it is or how many views it will get.`;
+
+  // diagnose({ seconds, cuts }, genre, library): genre may be a pack. null without measurements, without breakouts and others, or without anything to compare with.
   function diagnose(mine, genre, library) {
-    const all = pool(genre, library), h = all.filter(isHit), o = all.filter(isOther);
-    if (!h.length || !o.length) return null;
-    const now = M.features(mine);
-    const hookParts = ["opening_cuts", "first_change"].map((k) => part(k, mine, now, all, genre, library));
-    const pacingParts = ["gap", "longest_still"].map((k) => part(k, mine, now, all, genre, library));
+    if (!genre) return null;
+    const pack = typeof genre === "object" ? genre : null;
+    const all = pack ? packPool(pack) : pool(genre, library), h = all.filter(isHit), o = all.filter(isOther);
+    if (pack ? !all.length : !h.length || !o.length) return null;
+    const now = M.features(mine), partOf = (k) => (pack ? packPart(k, mine, now, all) : part(k, mine, now, all, genre, library));
+    const hookParts = ["opening_cuts", "first_change"].map(partOf);
+    const pacingParts = ["gap", "longest_still"].map(partOf);
     const separates = [...hookParts, ...pacingParts].filter((p) => p.luck !== null && p.luck < E.LINE).map((p) => p.key);
     const opened = Math.min(OPENING, mine.seconds);
     return {
-      genre, seconds: mine.seconds, cuts: mine.cuts, pool: all.length, hits: h.length, others: o.length,
+      ...(pack ? { genre: null, pack: pack.name } : { genre }), seconds: mine.seconds, cuts: mine.cuts, pool: all.length, hits: h.length, others: o.length,
       opening: { seconds: opened, cuts: now.opening_cuts, rate: round1(opened > 0 ? now.opening_cuts / opened : 0) },
       hook: { score: Math.round(C.middle(hookParts.map((p) => p.rank))), parts: hookParts },
       pacing: { score: Math.round(C.middle(pacingParts.map((p) => p.rank))), parts: pacingParts },
-      shots: shotsOf(mine), separates, meaning: meaning(genre, separates),
+      shots: shotsOf(mine), separates, meaning: pack ? packMeaning(pack) : meaning(genre, separates),
     };
   }
 
@@ -97,22 +109,28 @@
 
   // versus(a, b, genre, library): a and b are { name, seconds, cuts }. Both are scored against the same genre.
   function versus(a, b, genre, library) {
-    const side = (v) => ({ name: v.name, seconds: v.seconds, cuts: v.cuts, diagnosis: diagnose(v, genre, library) });
-    const A = side(a), B = side(b);
+    const G = globalThis.SIGNALS, heard = [a, b].map((v) => G?.report(v) ?? null); // sound and movement, when they were measured
+    const side = (v, i) => ({ name: v.name, seconds: v.seconds, cuts: v.cuts, diagnosis: diagnose(v, genre, library), ...(heard[i] && { signals: heard[i] }) });
+    const A = side(a, 0), B = side(b, 1);
     const keys = [...(A.diagnosis && B.diagnosis ? ["hook", "pacing"] : []), ...PARTS, "cuts", "length"];
     const rows = keys.map((key) => {
       const x = figure(key, A), y = figure(key, B);
       return { key, label: LABELS[key], a: x.show, b: y.show, faster: faster(key, x.value, y.value) };
     });
+    if (heard[0] || heard[1]) {
+      const left = G.rows(a), right = G.rows(b);
+      left.forEach((r, i) => rows.push({ key: r.key, label: r.label, a: r.show, b: right[i].show, faster: null }));
+    }
     const row = (key) => rows.find((r) => r.key === key), one = `“${A.name}”`, two = `“${B.name}”`, first = (v, key) => (v.cuts.length ? `has its first cut at ${row("first_change")[key]}` : "has no cuts");
     const claims = [
       `${one} has ${row("cuts").a} in ${row("length").a}. ${two} has ${row("cuts").b} in ${row("length").b}.`,
       `${one} shows a new shot about every ${row("gap").a}. For ${two} it is every ${row("gap").b}.`,
       `${one} ${first(A, "a")}, and ${two} ${first(B, "b")}.`,
-      row("hook") ? `Next to our ${E.GENRES[genre].name}, the hook score is ${row("hook").a} for ${one} and ${row("hook").b} for ${two}.` : "",
+      row("hook") ? `Next to ${genre.name ? `the videos in “${genre.name}”` : `our ${E.GENRES[genre].name}`}, the hook score is ${row("hook").a} for ${one} and ${row("hook").b} for ${two}.` : "",
+      heard[0]?.sound?.hook && heard[1]?.sound?.hook ? `${one} has ${row("dead_air").a} of dead air. ${two} has ${row("dead_air").b}.` : "",
     ].filter(Boolean).map((text) => ({ mark: "proven", text }));
-    return { genre, a: A, b: B, rows, rhythm: { step: STEP, a: rhythm(A), b: rhythm(B) }, claims };
+    return { ...(genre && typeof genre === "object" ? { genre: null, pack: genre.name } : { genre }), a: A, b: B, rows, rhythm: { step: STEP, a: rhythm(A), b: rhythm(B) }, claims };
   }
 
-  globalThis.REPORT = { diagnose, versus };
+  globalThis.REPORT = { diagnose, versus, shots: shotsOf };
 })();

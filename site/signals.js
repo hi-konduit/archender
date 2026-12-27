@@ -1,0 +1,81 @@
+// Puts the cuts, the sound and the movement of one video together, and points at moments worth a second look.
+// Every flag is a measured fact with its time. The tip beside it is ordinary editing advice: we have not tested whether it gets views.
+(() => {
+  const M = globalThis.MEASURE, S = globalThis.SOUND;
+  const OPENING = 3;
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const sec = (n) => { const v = round1(n); return `${v} second${v === 1 ? "" : "s"}`; };
+  const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const signed = (n) => (Math.abs(n) < 0.5 ? "As loud as the rest" : `${Math.abs(n)} dB ${n > 0 ? "louder" : "quieter"} than the rest`);
+  const middle = (list) => { const s = [...list].sort((a, b) => a - b), i = s.length >> 1; return !s.length ? null : s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
+  const total = (list) => list.reduce((sum, q) => sum + q.to - q.from, 0);
+
+  // A whole measured video: { name, seconds, cuts, motion, still, sound }. sound is null without sound.
+  // Library videos have only seconds and cuts, so their sound and motion are undefined: not measured.
+  async function file(source, onProgress = () => {}) {
+    const { seconds, cuts, motion, still } = await M.file(source, (part) => onProgress(part * 0.95));
+    const sound = await S.file(source, seconds);
+    onProgress(1);
+    return { name: source.name || "Video", seconds, cuts, motion, still, sound };
+  }
+
+  // The usual movement: the middle of all steps, without the ones where a cut falls.
+  function movement({ motion, cuts }) {
+    const cut = new Set(cuts.flatMap((t) => [-1, 0, 1].map((k) => Math.round(t * 10) + k)));
+    const n = middle(motion.filter((_, i) => i && !cut.has(i)));
+    return n === null ? null : Math.round(n);
+  }
+
+  // The rows of the "Sound and movement" table. value: null when there is nothing to count. unit: how to write a range of values.
+  const heard = (get) => (v) => (v.sound?.hook ? get(v.sound, v) : null);
+  const ROWS = [
+    { key: "loudness", label: "Loudness", get: heard((s) => s.lufs), show: (n) => `${n} LUFS` },
+    { key: "opening_sound", label: "Sound in the first 3 seconds", get: heard((s) => s.hook.against), show: signed },
+    { key: "sound_jump", label: "Biggest sound jump in the first 3 seconds", get: heard((s) => s.hook.rise), show: (n) => `${n} dB` },
+    { key: "dead_air", label: "Dead air", get: heard((s) => s.quiet.length), show: (n) => count(n, "gap") },
+    { key: "dead_share", label: "Dead air, share of the video", get: heard((s, v) => Math.round(100 * total(s.quiet) / v.seconds)), show: (n) => `${n}%` },
+    { key: "movement", label: "Movement, share of the picture", get: (v) => (v.motion ? movement(v) : null), show: (n) => `${n}%` },
+    { key: "still", label: "Nothing moves for over 4 seconds", get: (v) => (v.still ? v.still.length : null), show: (n) => count(n, "time") },
+  ];
+  const SOUND_ROWS = ["loudness", "opening_sound", "sound_jump", "dead_air", "dead_share"];
+  const missing = (v, key) => (SOUND_ROWS.includes(key) && v.sound !== undefined ? (v.sound && !v.sound.hook ? "Silent" : v.sound ? "Too short" : "No sound found") : v.motion ? "Too short" : "Not measured");
+  const rows = (v) => ROWS.map(({ key, label, get, show }) => { const value = get(v); return { key, label, value, show: value === null ? missing(v, key) : show(value) }; });
+
+  // The same rows with the lowest and highest number of a pack beside them. range is "" when the pack has no such number.
+  function beside(v, pack) {
+    return rows(v).map((row, i) => {
+      const values = pack.map((p) => ROWS[i].get(p)).filter((n) => n !== null).sort((a, b) => a - b), show = ROWS[i].show;
+      const range = !values.length ? "Not measured" : values[0] === values.at(-1) ? show(values[0]) : `${show(values[0])} to ${show(values.at(-1))}`;
+      return { ...row, range };
+    });
+  }
+
+  function flags(v) {
+    const out = [], quiet = v.sound?.quiet || [], end = v.seconds;
+    if (v.sound === null) out.push({ kind: "mute", at: 0, to: end, title: "No sound found", text: "This file has no sound, or sound that this browser can't read.", fix: "Check that the sound was switched on when you exported the video." });
+    else if (v.sound && !v.sound.hook) out.push({ kind: "mute", at: 0, to: end, title: "The video is silent", text: "There is a sound track, but nothing can be heard in it.", fix: "Check that the sound was switched on when you exported the video." });
+    else if (v.sound) {
+      for (const q of quiet) {
+        const long = sec(q.to - q.from), first = q.from < 0.05, last = q.to >= end - 0.05;
+        out.push({ kind: "dead", at: q.from, to: q.to, title: `Dead air for ${long}`,
+          text: first ? `The first sound comes at ${sec(q.to)}.` : last ? `The sound stops ${long} before the end.` : `Nothing can be heard for ${long}.`,
+          fix: first ? "Start the video at the first sound, or put a sound on the first picture." : last ? "End the video where the sound ends, or let the music run to the last picture." : "Cut the gap shorter, or keep music or room sound under it. If the silence is on purpose, leave it." });
+      }
+      const { flat, rise, at } = v.sound.hook, covered = quiet[0] && quiet[0].from < 0.05 && quiet[0].to >= OPENING;
+      if (flat && !covered) out.push({ kind: "flat", at: 0, to: OPENING, title: "Flat sound in the first 3 seconds",
+        text: flat === "low" ? "The opening never gets as loud as the rest of the video." : `The sound stays almost level. Its biggest jump is ${rise} dB${rise ? `, at ${sec(at)}` : ""}.`,
+        fix: flat === "low" ? "Start on a louder moment, or turn the first words up." : "Let one thing stand out early: the first word, a hit, or the start of the music." });
+    }
+    for (const s of v.still || []) out.push({ kind: "still", at: s.from, to: s.to, title: `Nothing moves for ${sec(s.to - s.from)}`, text: "The picture stays the same: no cut, no zoom and no new caption.", fix: "Cut to another shot, zoom in slowly, or put new text on the screen." });
+    return out.sort((a, b) => a.at - b.at || a.to - b.to);
+  }
+
+  // Everything the page and the report files need. null when only the cuts were measured (the library videos).
+  function report(v, pack = null) {
+    if (v.sound === undefined && !v.motion) return null;
+    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [] };
+  }
+
+  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not counted. Movement is the share of the picture that changes in a tenth of a second. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
+  globalThis.SIGNALS = { file, rows, beside, flags, report, NOTE };
+})();

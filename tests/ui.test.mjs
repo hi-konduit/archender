@@ -20,7 +20,7 @@ import { CHROMIUM, start } from "./browser/chromium.mjs";
 
 const CLIP = fileURLToPath(new URL("browser/clip.webm", import.meta.url));
 const SKIP = CHROMIUM ? false : "No Chromium on this computer (looked at CHROMIUM, /usr/bin/chromium, /usr/bin/chromium-browser, /usr/bin/google-chrome)";
-const SECTIONS = ["ask", "answer", "library", "video", "check", "versus", "connect"];
+const SECTIONS = ["ask", "answer", "library", "video", "check", "versus", "packs", "connect"];
 const WAIT = 30000; // for "Check mine" to read the clip, or to give up
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -61,6 +61,7 @@ test("every page shows its own part, fits the screen and has no errors", { skip:
     ["#library", ["library"], "library", (p) => p.until(`document.querySelectorAll("#library .rows .row").length === 20`, 5000)],
     ["#check", ["check"], "check", (p) => p.until(`!!document.querySelector("#check .checkform button.go")`, 5000)],
     ["#versus", ["versus"], "check", (p) => p.until(`document.querySelectorAll("#vs-ref option").length > 5`, 5000)],
+    ["#packs", ["packs"], "check", (p) => p.until(`document.querySelectorAll("#packs details.pack").length === 6`, 5000)],
     ["#connect", ["connect"], "connect", (p) => p.until(`!!document.querySelector("#connect .panel h1")`, 5000)],
     ["#video/QZcwFjPHT3Y", ["video"], "library", (p) => p.until(`document.querySelectorAll("#video .one h1").length === 1`, 5000)],
     // An answer keeps the question bar above it (#ask, shrunk to the bar), so both show.

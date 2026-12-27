@@ -27,8 +27,8 @@ test("your file next to a library video: strips, numbers, rhythm and meaning", {
     assert.equal(await page.js(say), "Choose a video file first.");
     await page.file("#vs-file-a", CLIP);
     await compare(page);
-    const want = await page.js(`(() => { const id = document.querySelector("#vs-ref").value, v = LIBRARY.videos.find((x) => x.id === id), m = LIBRARY.measured.videos[id];
-      return { type: v.type, cuts: m.cuts.length, rows: REPORT.versus({ name: "clip.webm", seconds: 8, cuts: [1, 2.5, 6] }, { name: UI.clean(v.title), seconds: m.seconds, cuts: m.cuts }, "story", LIBRARY).rows.map((r) => [r.label, [r.a, r.b]]) }; })()`);
+    const want = await page.js(`(async () => { const id = document.querySelector("#vs-ref").value, v = LIBRARY.videos.find((x) => x.id === id), m = LIBRARY.measured.videos[id];
+      return { type: v.type, cuts: m.cuts.length, rows: REPORT.versus({ ...(await SIGNALS.file(document.querySelector("#vs-file-a").files[0])), name: "clip.webm" }, { name: UI.clean(v.title), seconds: m.seconds, cuts: m.cuts }, "story", LIBRARY).rows.map((r) => [r.label, [r.a, r.b]]) }; })()`);
     assert.equal(want.type, "breakout", "starts on a breakout");
     assert.deepEqual(await cells(page), Object.fromEntries(want.rows));
     const seen = await page.js(`({
