@@ -9,7 +9,8 @@
 
   const REACH = 4; // how far a piece of the picture may move and still be found again
   const SAME = 18; // colour difference (0 to 255) that still counts as the same piece
-  const SUSPECT = 0.35; // share of the picture that has to change before a moment gets a closer look
+  const SUSPECT = 0.35; // share of the picture that has to change to count as a big step
+  const GLANCE = 0.25; // the same for a closer look: two shots in the same place and light can share most of the picture
   const ALONE = 0.2; // how much more a cut changes than the steps next to it. Fast movement changes every step.
   const RELIT = 0.3; // share of the changed pieces that keep their pattern when only the light changes
   const NEWS = 0.8; // share of new pieces plus share of new colours that shows a new shot by itself
@@ -18,6 +19,11 @@
   const QUIET = 0.2; // most that may change just before and just after a moment to call it quiet around it
   const CALM = 0.88; // the same as STAYED, for a moment that is quiet on both sides
   const TINT = 0.05; // share of new colours such a moment has to bring. A copied piece of the picture brings none.
+  const PATTERN = 30; // how much the brightness (red, green and blue together) varies in a piece that shows something, not plain sky or wall
+  const PLACED = 12; // colour difference (0 to 255) that still counts as the same thing in the same place
+  const ENOUGH = 8; // pieces with a pattern needed to judge by them
+  const GONE = 0.2; // most of those pieces that may still be in their place after a cut to a similar shot
+  const HERE = 0.35; // share of them still in their place that shows it is the same shot, with somebody in another pose
   const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
@@ -26,29 +32,32 @@
   const SAME_PICTURE = 5; // most of the picture, in percent, that may change while it still counts as standing still
   const STILL = 4; // seconds without movement that get a flag (it has to be longer than this)
 
+  // How well the piece of picture b at x, y fits in picture a, at most reach pixels away: the smallest colour difference, or just over limit.
+  function nearest(a, b, x, y, reach, limit) {
+    let best = limit + 1;
+    for (let top = Math.max(0, y - reach); top <= Math.min(TALL - 8, y + reach); top++) {
+      for (let left = Math.max(0, x - reach); left <= Math.min(WIDE - 6, x + reach); left++) {
+        let sum = 0;
+        for (let j = 0; j < 8 && sum < best; j++) for (let i = 0; i < 6; i++) {
+          const p = ((top + j) * WIDE + left + i) * 4, q = ((y + j) * WIDE + x + i) * 4;
+          sum += Math.abs(a[p] - b[q]) + Math.abs(a[p + 1] - b[q + 1]) + Math.abs(a[p + 2] - b[q + 2]);
+        }
+        if (sum < best) best = sum;
+      }
+    }
+    return best;
+  }
+
   // How much of picture b is new: the share of its 48 pieces that are not in a, near the same place.
   // Moving things and small captions change a few pieces. A cut changes most of them.
   function changed(a, b) {
     let fresh = 0;
-    for (let y = 0; y < TALL; y += 8) for (let x = 0; x < WIDE; x += 6) {
-      let best = SAME * 144 + 1;
-      for (let top = Math.max(0, y - REACH); top <= Math.min(TALL - 8, y + REACH); top++) {
-        for (let left = Math.max(0, x - REACH); left <= Math.min(WIDE - 6, x + REACH); left++) {
-          let sum = 0;
-          for (let j = 0; j < 8 && sum < best; j++) for (let i = 0; i < 6; i++) {
-            const p = ((top + j) * WIDE + left + i) * 4, q = ((y + j) * WIDE + x + i) * 4;
-            sum += Math.abs(a[p] - b[q]) + Math.abs(a[p + 1] - b[q + 1]) + Math.abs(a[p + 2] - b[q + 2]);
-          }
-          if (sum < best) best = sum;
-        }
-      }
-      if (best > SAME * 144) fresh++;
-    }
+    for (let y = 0; y < TALL; y += 8) for (let x = 0; x < WIDE; x += 6) if (nearest(a, b, x, y, REACH, SAME * 144) > SAME * 144) fresh++;
     return fresh / 48;
   }
 
   // Moments that may be a cut. They get a closer look.
-  const suspects = (frames) => frames.map((_, i) => i).filter((i) => i && changed(frames[i - 1], frames[i]) >= SUSPECT);
+  const suspects = (frames) => frames.map((_, i) => i).filter((i) => i && changed(frames[i - 1], frames[i]) >= GLANCE);
 
   // Is m a mix of a and b, or one flat colour? Then the picture is fading, not moving.
   function mix(a, b, m) {
@@ -84,10 +93,10 @@
   }
 
   // A cut happens in one step. Movement is spread over the steps around it too.
-  // before and after are the steps next to these, if we know them.
-  function sudden(parts, before = 0, after = 0) {
+  // before and after are the steps next to these, if we know them. least: how much a cut has to change.
+  function sudden(parts, before = 0, after = 0, least = SUSPECT) {
     const most = Math.max(...parts), at = parts.indexOf(most), sides = [parts[at - 1] ?? before, parts[at + 1] ?? after];
-    return most >= SUSPECT && (most - Math.max(...sides) >= ALONE || (most >= 0.7 && most - Math.min(...sides) >= 0.5));
+    return most >= least && (most - Math.max(...sides) >= ALONE || (most >= 0.7 && most - Math.min(...sides) >= 0.5));
   }
 
   // Some cuts fall on two steps, because the picture in between shows a bit of both shots or the camera is already moving.
@@ -134,6 +143,28 @@
     return Math.min(share(one, two), share(two, one));
   }
 
+  // Which share of the pieces with a pattern is still in its place, give or take a pixel? Asked both ways, and the lower answer counts.
+  // Somebody who changes pose or a caption leaves the trees, bricks and windows behind them where they were.
+  // A cut to another shot in the same place moves them all, even when the light and the colours are alike.
+  function held(a, b) {
+    const share = (from, to) => {
+      let all = 0, found = 0;
+      for (let y = 0; y < TALL; y += 8) for (let x = 0; x < WIDE; x += 6) {
+        let sum = 0, squares = 0;
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) {
+          const p = ((y + j) * WIDE + x + i) * 4, v = from[p] + from[p + 1] + from[p + 2];
+          sum += v; squares += v * v;
+        }
+        if (squares / 48 - (sum / 48) ** 2 < PATTERN * PATTERN) continue;
+        all++;
+        if (nearest(to, from, x, y, 1, PLACED * 144) <= PLACED * 144) found++;
+      }
+      return all >= ENOUGH ? found / all : null;
+    };
+    const one = share(a, b), two = share(b, a);
+    return one === null || two === null ? null : Math.min(one, two);
+  }
+
   // A fade: within half a second the picture turns into another one, and every picture on the way is a mix of the two.
   // A light that goes on or off looks the same, but keeps the pattern of the picture.
   function fades(frames, i) {
@@ -155,13 +186,18 @@
     // two shots in the same place share many outlines.
     const quiet = (i) => changed(frames[Math.max(0, i - 2)], frames[i - 1]) <= QUIET && changed(frames[i], frames[i + 1] || frames[i]) <= QUIET;
     for (const i of look) {
-      const at = parts[i].indexOf(Math.max(...parts[i]));
-      const before = frames[i - 1], after = frames[i + 1] || frames[i];
+      const at = parts[i].indexOf(Math.max(...parts[i])), step = steps[i].slice(at, at + 2);
+      const before = frames[i - 1], after = frames[i + 1] || frames[i], sides = [parts[i - 1]?.at(-1), parts[i + 1]?.[0]];
+      const light = relit(...step), still = held(...step);
       // A cut in one step has to bring a new shot: much that is new and in other colours, or outlines in other places.
-      const one = sudden(parts[i], parts[i - 1]?.at(-1), parts[i + 1]?.[0]) && !relit(steps[i][at], steps[i][at + 1])
-        && (parts[i][at] + recoloured(before, after) >= NEWS || stayed(before, after) < (quiet(i) && recoloured(before, after) >= TINT ? CALM : STAYED));
+      const one = sudden(parts[i], ...sides) && !light && (parts[i][at] + recoloured(before, after) >= NEWS
+        || ((still ?? 0) < HERE && stayed(before, after) < (quiet(i) && recoloured(before, after) >= TINT ? CALM : STAYED)));
+      // A cut to a similar shot brings less that is new, but everything with a pattern is somewhere else.
+      // This one step has to change more than the whole tenth of a second before it and after it. When the camera swings around, it does not.
+      const similar = still !== null && still <= GONE && sudden(parts[i], ...sides, GLANCE) && !light
+        && parts[i][at] >= Math.max(changed(frames[Math.max(0, i - 2)], before), changed(frames[i], after));
       const line = [...(parts[i - 1]?.slice(1) || [0, 0]), ...parts[i], ...(parts[i + 1]?.slice(0, 2) || [0, 0])];
-      const cut = one || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
+      const cut = one || similar || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
       if (!cut && !fades(frames, i)) continue;
       const last = groups.at(-1);
       if (last && i - last.end <= (cut && last.cut ? TOGETHER : FADING)) Object.assign(last, { end: i, cut });
