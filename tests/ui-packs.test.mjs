@@ -49,7 +49,7 @@ test("a pack is made, kept after a reload, saved as a file, deleted and added ag
   await page.click(`.pack[data-pack^="pack-"] summary`);
   await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: down });
   await page.click(`[data-pack^="pack-"] [data-act=export]`);
-  const file = join(down, await page.until(`(${listSay}.match(/^Saved (.*\\.json)\\.$/) || [])[1]`, 5000));
+  const file = join(down, await page.until(`(document.querySelector('[data-pack^="pack-"] .acts .note').textContent.match(/^Saved (.*\\.json)\\.$/) || [])[1]`, 5000));
   for (let i = 0; i < 100 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 50));
   const data = JSON.parse(readFileSync(file, "utf8"));
   assert.deepEqual(data.videos.map((v) => [v.name, v.cuts]), [["clip.webm", [1, 2.5, 6]], ["sound.webm", [2, 4, 10]]]);
@@ -119,6 +119,51 @@ test("dragging over the lanes and the arrow keys move the player, and playing mo
   await page.until(`${time} > 1 && Math.abs(parseFloat(document.querySelector(".playhead").style.left) - ${time} / 12 * 100) < 2`, 8000);
   await page.js(`document.querySelector(".diagnosis video").pause()`);
   assert.deepEqual(page.errors, []);
+});
+
+test("a drag that starts on a cut or a flag moves the player, and a press still presses", { skip: SKIP }, async () => {
+  for (const [width, height] of [[1280, 900], [390, 844]]) {
+    const page = await app.page(width, height), said = `document.querySelector(".cutstatus").textContent`, pressed = `document.querySelectorAll('.cutmark[aria-pressed=true]').length`;
+    await page.go("#check");
+    await check(page);
+    const middle = (selector) => page.js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(), l = document.querySelector(".lanes").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20, left: l.left, w: l.width }; })()`);
+    const mouse = (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    const touch = (type, ...touchPoints) => page.send("Input.dispatchTouchEvent", { type, touchPoints });
+    for (const selector of [`.cutmark[data-time="4"]`, ".flagspan.still"]) for (const finger of [false, true]) {
+      const { x, y, left, w } = await middle(selector), to = left + w * 0.75, way = [x + (to - x) / 3, x + (to - x) / 1.5, to];
+      if (finger) { await touch("touchStart", { x, y }); for (const at of way) await touch("touchMove", { x: at, y }); await touch("touchEnd"); }
+      else { await mouse("mousePressed", x, y); for (const at of way) await mouse("mouseMoved", at, y); await mouse("mouseReleased", to, y); }
+      await page.until(`Math.abs(${time} - 9) < .05 && ${said} === "0:09.0, in shot 3 of 4."`, 5000);
+      assert.equal(await page.js(pressed), 0, "a drag presses no cut");
+      assert.equal(await page.js(`document.querySelectorAll(".flag[aria-expanded=true]").length`), 0, "and opens no flag");
+      await page.js(`document.querySelector('.cutmark[data-time="4"]').focus()`);
+      await page.key("Enter");
+      await page.until(`/^Cut 2 of 3/.test(${said}) && ${pressed} === 1`, 5000);
+    }
+    await page.click(`.cutmark[data-time="10"]`);
+    await page.until(`/^Cut 3 of 3/.test(${said}) && Math.abs(${time} - 10) < .05`, 5000);
+    assert.deepEqual(page.errors, []);
+  }
+});
+
+test("the time labels under the timeline never touch, at any length", { skip: SKIP }, async () => {
+  for (const width of [320, 390, 768, 1280]) {
+    const page = await app.page(width, 844);
+    await page.go("#check");
+    const bad = await page.js(`(async () => {
+      const box = document.querySelector("#check"), bad = [];
+      for (const seconds of [4, 9.5, 12, 27, 42.5, 60, 61, 88, 119.9, 158, 180]) {
+        const node = TIMELINE.draw({ seconds, cuts: [1] }, null, "");
+        box.append(node);
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+        const marks = [...node.querySelectorAll(".tick")].map((t) => t.getBoundingClientRect()), lanes = node.querySelector(".lanes").getBoundingClientRect();
+        if (marks.length < 1 + (seconds > 10) || marks.some((m, i) => i && m.left < marks[i - 1].right) || marks.at(-1).right > lanes.right + 1) bad.push(seconds);
+        node.remove();
+      }
+      return bad;
+    })()`);
+    assert.deepEqual(bad, [], `${width} wide`);
+  }
 });
 
 test("just measuring shows the lanes without scores, and says so in the report", { skip: SKIP }, async () => {
