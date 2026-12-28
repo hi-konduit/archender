@@ -239,7 +239,8 @@
       else groups.push({ start: i, end: i, cut, shaken: lamp || jerk });
     }
     // A white flash on a punch: the picture goes white, and then the same colours come back, even if somebody moved.
-    const flash = ({ start, end }) => frames.slice(start - 1, end + 1).some(white) && frames.slice(end + 1, end + AFTER).some((f) => !white(f) && recoloured(frames[start - 1], f) < BACK);
+    // Drawings on white paper are white all the time, so the picture before must not be white.
+    const flash = ({ start, end }) => !white(frames[start - 1]) && frames.slice(start - 1, end + 1).some(white) && frames.slice(end + 1, end + AFTER).some((f) => !white(f) && recoloured(frames[start - 1], f) < BACK);
     // A very short shot between two halves of another one, such as a flashback: it stands still, shows something, and shares nothing with what is around it.
     const insert = ({ start, end }) => end - start === TOGETHER && changed(frames[start], frames[end - 1]) <= 0.1 && held(frames[start], frames[end - 1]) !== null
       && [frames[start - 1], frames[end]].every((f) => changed(f, frames[start]) >= 0.8 && lined(f, frames[start]) < ROOM && !relit(f, frames[start]));
