@@ -138,6 +138,10 @@ test("a white flash on a punch is not a cut, even when somebody moved behind it"
   for (const flash of [[white], [white, white]]) assert.deepEqual(findCuts([...hold(boxer(4), 10), ...flash, ...hold(boxer(18), 10)]), []);
   assert.deepEqual(findCuts([...hold(boxer(4), 10), white, ...hold(B, 10)]), [10]);
 });
+test("a new drawing on white paper is a cut, not a white flash", () => {
+  const light = drawing([4, 8], [20, 8]), dark = drawing([10, 30], [18, 30], [10, 40], [18, 40], [22, 50]);
+  assert.deepEqual(findCuts([...hold(light, 10), ...hold(dark, 10)]), [10]);
+});
 test("a flashback of two tenths of a second is two cuts, but one odd picture is none", () => {
   assert.deepEqual(findCuts([...hold(A, 10), ...hold(B, 2), ...hold(A, 10)]), [10, 12]);
   assert.deepEqual(findCuts([...hold(A, 10), B, ...hold(A, 10)]), []);
