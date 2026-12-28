@@ -40,9 +40,28 @@ You also get:
 - **An edit timeline** with three lanes: cuts, sound and movement. Drag over any lane to move the player and see the time. Press a line to jump to that cut.
 - **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, and a picture that stays the same for more than 4 seconds. Press one to jump to it and read a tip.
 - **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes.
+- **What to research & fix next**: an ordered list of edits with times, what each edit does to your score, Shorts to study for the same gap, and what the numbers can't tell.
 - **A report** to save as Markdown or JSON. It is made on your computer.
 
 **Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack.
+
+## What to research & fix next
+
+This part of the report turns the measurements into a plan, by fixed rules and without AI.
+
+- **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture). Cutting speed comes after that, as your choice, because it did not separate the breakouts from the others in our videos. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
+- **Research**: real Shorts from the library with the numbers to look at, the kind of video that does this fastest, and words to search for.
+- **Not measured**: where viewers leave, motion blur and depth of field, whether a silence was planned, and the idea, story and captions. The plan says how to find out.
+
+The same plan is in the Markdown and JSON reports (`next`). **Copy this plan for an AI** copies it for a chat.
+
+An AI agent on your computer can also ask for it over MCP. Download this folder and add this to your agent's MCP settings:
+
+```json
+{ "mcpServers": { "archender": { "command": "node", "args": ["/path/to/archender/archender.mjs", "mcp"] } } }
+```
+
+It has two tools. `what_next` takes a saved JSON report, or a length and a list of cuts. `ask_library` answers a question from the counted videos. Neither one needs a key.
 
 ## Reference packs
 
@@ -76,12 +95,14 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Gemini wrote the notes in several chats, and some notes have more detail than others. That can change the number of cuts it lists.
 - Talking speed is known for 32 videos, and for no story videos.
 - Nobody has checked the music notes.
-- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 15 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. On one fast boxing film with punches, lamps and white flashes it found all 43 cuts and added none; a smaller copy of the pictures gave one extra. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
+- Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 15 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. On one fast boxing film with punches, lamps and white flashes it found all 43 cuts and added none; a saved copy of its pictures gave one extra. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
 - Check mine can't read some files downloaded from YouTube: the browser stops when it jumps to the middle of them. A fresh copy made with `ffmpeg` works.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
 - The library Shorts have no sound or movement numbers, because we no longer have their files. The page says "Not measured".
 - The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.
 - Dead air means almost no sound at all. A pause in the talking with music under it is not found.
+- The plan can't see your video. It knows cuts, sound and movement only, and it does not know where viewers leave. Two videos side by side have no plan.
+- A small AI agent can still misread the plan. In our test, Claude Haiku 5.5 answered about 9 of 10 questions about four plans correctly. It made most of its mistakes with the Markdown report, so give an agent the JSON report or MCP.
 - 2 to 5 videos show how somebody edits. They can't show why their videos get views.
 - Packs belong to one browser and one address. The web page and the program on your computer do not share them.
 - Check mine has no numbers for 1 breakout, because it could not be measured. It does not use famous videos in its claims or scores.

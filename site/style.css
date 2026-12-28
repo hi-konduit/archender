@@ -165,8 +165,8 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .ticks { position:relative; height:20px; margin-top:16px; font-size:13px; color:var(--soft) }
 .tick { position:absolute; top:0; white-space:nowrap }
 .cutstatus { margin-top:12px; font-size:15px; color:var(--soft) }
-.acts .export-say { flex-basis:100%; margin:0 }
-.acts .export-say:empty { display:none }
+.acts :is(.export-say,.copy-say) { flex-basis:100%; margin:0 }
+.acts :is(.export-say,.copy-say):empty { display:none }
 @media (max-width:680px) {
   .diagnosis .scores { grid-template-columns:1fr }
   .cut-layout { grid-template-columns:1fr; gap:16px }
@@ -216,3 +216,14 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .pack { padding:20px 24px } .pack summary .title { display:inline; font-size:18px } .pack summary .meta { display:block; font-weight:400; margin-top:2px } .packvideos { display:grid; gap:18px; margin-top:18px }
 .pack .acts { align-items:center } .packload { margin:0 0 18px; align-items:center } .packload .plain { cursor:pointer } .packload .note { margin:0 } #pack-import:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }
 .packtile { display:grid; place-items:center; min-height:74px; border-radius:16px; background:var(--fill); color:var(--soft); font-weight:700; font-size:20px } .packrow:hover { border-color:transparent }
+
+/* What to research & fix next */
+.next { display:grid; gap:14px } .next p, .next h2, .next h3, .next ul { margin:0 } .next h3 { font-size:17px } .next ul { padding-left:20px; display:grid; gap:6px }
+.fixes { list-style:none; counter-reset:fix; margin:0; padding:0; display:grid; gap:14px }
+.fixes li { counter-increment:fix; position:relative; display:grid; gap:8px; justify-items:start; padding:16px 16px 16px 54px; border:1px solid var(--line); border-radius:18px }
+.fixes li::before { content:counter(fix); position:absolute; left:14px; top:14px; width:28px; height:28px; display:grid; place-items:center; border-radius:99px; background:var(--ink); color:var(--on-ink); font-weight:700; font-size:14px }
+.fixes .mark { width:auto; padding-inline:12px }
+.next .part { display:grid; gap:10px; border-top:1px solid var(--line); padding-top:14px } .study { display:grid; gap:6px } .study + .study { margin-top:8px }
+.next details > div { margin-top:12px; display:grid; gap:6px }
+.jumps { display:flex; flex-wrap:wrap; align-items:center; gap:6px } .jump { padding:8px 12px; font-size:14px; min-height:36px; font-variant-numeric:tabular-nums }
+@media (max-width:680px) { .fixes li { padding:52px 14px 14px } }

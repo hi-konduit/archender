@@ -171,6 +171,9 @@ ${videos}`;
   const near = (genre, library) => globalThis.CHECK.measured(genre, library).map((v) => ({ id: v.id, type: v.type, creator: v.creator, title: cut(v.title, 90), times_normal: v.times_normal,
     seconds: v.now.length, cuts: v.cuts.length, something_new_every: v.now.gap, first_cut: v.now.first_change, longest_wait: v.now.longest_still, first_line: cut(v.line), captions: cut(v.caption_note), ending: cut(v.end_note) }));
   const measuredFacts = (mine) => mine.claims.filter((c) => c.mark === "proven").map((c) => c.text);
+  // The plan of next.js, so the ideas start with the biggest gap. Without its sound steps: the AI can't hear the video.
+  const DEAF = ["sound", "silence", "opening_sound", "loudness"];
+  const planned = (mine) => (mine.next?.fixes || []).filter((f) => !DEAF.includes(f.gap)).map((f) => `${f.title}. ${f.fact} ${f.action}`);
   // Which counted thing a measured line about their video is about.
   const ABOUT = [["gap", /about every/], ["first_change", /first cut/], ["longest_still", /longest wait/], ["length", /long\./], ["line_words", /\bwords\b/]];
   const numbersOf = (mine, times) => ({ seconds: mine.now.length, cuts: mine.cuts.length, something_new_every: mine.now.gap, first_cut: mine.cuts.length ? mine.now.first_change : null, longest_wait: mine.now.longest_still, cut_times: mine.cuts, picture_times: times });
@@ -185,8 +188,9 @@ Reply with one JSON object and nothing else:
 {"can_answer": true, "guesses": [{"text": "...", "videos": ["VIDEO_ID"]}]}
 
 guesses: 1 to 3 ideas to try. Each is 1 or 2 short sentences in everyday words, with a word like "may" or "could". Say what you see in their video, then what 1 to 3 videos from VIDEOS did, with the creator's name written exactly as in VIDEOS, and list those videos.
-Use a number only if it is written in MY VIDEO, the FACTS or the videos you list, and copy it exactly, in digits. Point to a moment by its time, never by picture number.
+Use a number only if it is written in MY VIDEO, the FACTS, LOOK AT THIS FIRST or the videos you list, and copy it exactly, in digits. Point to a moment by its time, never by picture number.
 A "luck" of 0.05 or more means the difference between breakouts and the others could easily be luck. Never say that such a difference matters.
+LOOK AT THIS FIRST is in order. Start with an idea for its first line that fits what you see in the pictures.
 Never give a score. Never talk about views, going viral, or how well the video will do. Say nothing about sound or about the person's looks.
 Never write a video ID in a text. Use the creator's name.
 Never say what made a video succeed, write a link or ask for personal details.
@@ -197,6 +201,9 @@ FACTS
 ${measuredFacts(mine).join("\n")}
 ${luck}
 
+LOOK AT THIS FIRST
+${planned(mine).join("\n") || "Nothing: the numbers show no gap."}
+
 VIDEOS
 ${near(mine.genre, library).map((v) => JSON.stringify(v)).join("\n")}`;
   }
@@ -206,11 +213,11 @@ ${near(mine.genre, library).map((v) => JSON.stringify(v)).join("\n")}`;
   function checkLook(text, mine, times, library) {
     const raw = read(text), videos = near(mine.genre, library);
     if (!raw) return null;
-    const claims = [], used = [], ours = [...numbers(JSON.stringify(numbersOf(mine, times), null, 1)), ...numbers(measuredFacts(mine).join(" "))];
+    const claims = [], used = [], ours = [...numbers(JSON.stringify(numbersOf(mine, times), null, 1)), ...numbers([...measuredFacts(mine), ...planned(mine)].join(" "))];
     let dropped = 0;
     const said = mine.line || "", own = numbersOf(mine, times);
     const theirs = { length: own.seconds, gap: own.something_new_every, first_change: own.first_cut, longest_still: own.longest_wait, cuts: own.cuts, line_words: said.split(/\s+/).filter(Boolean).length || null };
-    const about = measuredFacts(mine).flatMap((text) => ABOUT.filter(([, words]) => words.test(text)).map(([field]) => [field, text]));
+    const about = [...measuredFacts(mine), ...planned(mine)].flatMap((text) => ABOUT.filter(([, words]) => words.test(text)).map(([field]) => [field, text]));
     for (const g of (Array.isArray(raw.guesses) ? raw.guesses : []).slice(0, 3)) {
       const ids = Array.isArray(g?.videos) ? g.videos : [], from = videos.filter((v) => ids.includes(v.id)).slice(0, 3), line = typeof g?.text === "string" ? g.text.trim() : "";
       const allowed = new Set([...ours, ...numbersIn(from)]), named = from.some((v) => plain(line).includes(plain(v.creator)));

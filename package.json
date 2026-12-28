@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": { "archender": "archender.mjs" },
-  "files": ["archender.mjs", "site"],
+  "files": ["archender.mjs", "mcp.mjs", "site"],
   "scripts": { "start": "node archender.mjs", "test": "node --test tests/*.mjs" },
   "engines": { "node": ">=20" }
 }

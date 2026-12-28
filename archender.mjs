@@ -92,7 +92,8 @@ const server = http.createServer(async (req, res) => {
 
 const port = Number(process.env.PORT ?? 4117);
 server.on("error", (e) => { console.error(e.code === "EADDRINUSE" ? `Port ${port} is busy. ArchEnder may already be open at http://localhost:${port}` : e.message); process.exit(1); });
-server.listen(port, "127.0.0.1", () => {
+if (process.argv[2] === "mcp") await (await import("./mcp.mjs")).serve(); // for AI agents: no page, no port
+else server.listen(port, "127.0.0.1", () => {
   const url = `http://localhost:${server.address().port}`;
   console.log(`ArchEnder is open at ${url}\nPress Ctrl+C to stop. That also forgets your key.`);
   if (process.env.NO_OPEN) return;
