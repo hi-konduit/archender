@@ -121,6 +121,28 @@ test("somebody in another pose, or a caption that pops in, is not a cut", () => 
   assert.deepEqual(findCuts([...hold(seen(0, { who: 1 }), 10), ...hold(seen(0, { who: 9 }), 10)]), []);
   assert.deepEqual(findCuts([...hold(seen(0), 10), ...hold(seen(0, { caption: 1 }), 10), ...hold(seen(0), 10)]), []);
 });
+// Hard moments from a boxing film, made up again: a lamp, a glove, a white flash and a flashback.
+const boxer = (left) => paint((x, y) => (x >= left && x < left + 14 && y >= 6 ? [190 + (y % 9) * 4, 60, 50] : town(x, y)));
+test("a lamp that goes on or off over half of a room is not a cut", () => {
+  const dark = scene(5).map((v, i) => (i % 4 === 3 || ((i >> 2) % WIDE) < 20 ? v : v * [0.8, 0.4, 0.2][i % 4]));
+  assert.ok(changed(scene(5), dark) > 0.35, "the test picture has to look like a cut at first");
+  assert.deepEqual(findCuts([...hold(scene(5), 10), ...hold(dark, 10)]), []);
+  assert.deepEqual(findCuts([...hold(dark, 10), ...hold(scene(5), 10)]), []);
+});
+test("a glove that leaves the picture is not a cut, because the room behind it stays", () => {
+  const glove = paint((x, y) => (x < 20 && y < 50 ? [190 + (y % 9) * 4, 60, 50] : town(x, y)));
+  assert.ok(changed(glove, seen(0)) > 0.35, "the test picture has to look like a cut at first");
+  assert.deepEqual(findCuts([...hold(glove, 10), ...hold(seen(0), 10)]), []);
+});
+test("a white flash on a punch is not a cut, even when somebody moved behind it", () => {
+  for (const flash of [[white], [white, white]]) assert.deepEqual(findCuts([...hold(boxer(4), 10), ...flash, ...hold(boxer(18), 10)]), []);
+  assert.deepEqual(findCuts([...hold(boxer(4), 10), white, ...hold(B, 10)]), [10]);
+});
+test("a flashback of two tenths of a second is two cuts, but one odd picture is none", () => {
+  assert.deepEqual(findCuts([...hold(A, 10), ...hold(B, 2), ...hold(A, 10)]), [10, 12]);
+  assert.deepEqual(findCuts([...hold(A, 10), B, ...hold(A, 10)]), []);
+  assert.deepEqual(findCuts([...hold(A, 10), ...hold(white, 2), ...hold(A, 10)]), []);
+});
 // 0.7 seconds of real pictures around moments in our own Reels, read by eye from the film (tests/reels.bin.gz).
 const REELS = (() => {
   const file = gunzipSync(readFileSync(new URL("reels.bin.gz", import.meta.url))), start = file.indexOf("\n") + 1, size = WIDE * TALL * 3;
