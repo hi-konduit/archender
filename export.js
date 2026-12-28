@@ -96,9 +96,9 @@
     const d = r.diagnosis || null, times = numbers(r.cuts), lines = [`# ArchEnder report${r.name ? `: ${text(r.name)}` : ""}`, ""];
     lines.push(`- Made: ${text(r.made)}`, `- Kind: Your video${against(r)}`, `- Length: ${clock(r.seconds)}`, `- Cuts: ${times.length}`, "");
     if (r.line) lines.push(`First line: ${text(r.line)}`, "");
+    if (r.next) lines.push(...globalThis.NEXT.lines(r.next, text)); // the plan first: what follows is what it was made from
     if (d) scores(d, lines); else lines.push(text(r.alone ? ALONE : MISSING), "");
     signalLines(r.signals, lines);
-    if (r.next) lines.push(...globalThis.NEXT.lines(r.next, text));
     claimLines(r.claims, lines);
     lines.push("## Cuts", "", times.length ? times.map(clock).join(", ") : "No cuts found.", "");
     noteLines(r.notes, lines);
@@ -132,7 +132,7 @@
     rows: (s.rows || []).map((r) => ({ key: r.key, label: r.label, value: r.value ?? null, show: r.show, ...(r.range !== undefined && { range: r.range }) })),
     flags: (s.flags || []).map((f) => ({ kind: f.kind, at: f.at, to: f.to, title: f.title, text: f.text, tip: f.fix })),
     sound: s.sound ? { lufs: s.sound.lufs, dead_air: spans(s.sound.quiet), opening: s.sound.hook ? { ...s.sound.hook } : null, energy: numbers(s.sound.energy) } : null,
-    motion: numbers(s.motion), still: spans(s.still), curve_step_seconds: 0.1, about: globalThis.SIGNALS?.NOTE ?? null,
+    motion: numbers(s.motion), still: spans(s.still), ...(s.focus !== undefined && { focus: s.focus && { ...s.focus } }), curve_step_seconds: 0.1, about: globalThis.SIGNALS?.NOTE ?? null,
   });
   const diagnosis = (d) => !d ? null : ({
     genre: d.genre, ...(d.pack && { pack: d.pack }), seconds: d.seconds, cuts: numbers(d.cuts), pool: d.pool, hits: d.hits, others: d.others,

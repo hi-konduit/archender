@@ -10,13 +10,13 @@
   const middle = (list) => { const s = [...list].sort((a, b) => a - b), i = s.length >> 1; return !s.length ? null : s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
   const total = (list) => list.reduce((sum, q) => sum + q.to - q.from, 0);
 
-  // A whole measured video: { name, seconds, cuts, motion, still, sound }. sound is null without sound.
-  // Library videos have only seconds and cuts, so their sound and motion are undefined: not measured.
+  // A whole measured video: { name, seconds, cuts, motion, still, focus, sound }. sound is null without sound.
+  // Whatever is undefined was not measured: a saved pack from before focus.js has no focus, and a typed list of cuts has only cuts.
   async function file(source, onProgress = () => {}) {
-    const { seconds, cuts, motion, still } = await M.file(source, (part) => onProgress(part * 0.95));
+    const { seconds, cuts, motion, still, focus } = await M.file(source, (part) => onProgress(part * 0.95));
     const sound = await S.file(source, seconds);
     onProgress(1);
-    return { name: source.name || "Video", seconds, cuts, motion, still, sound };
+    return { name: source.name || "Video", seconds, cuts, motion, still, focus, sound };
   }
 
   // The usual movement: the middle of all steps, without the ones where a cut falls.
@@ -36,9 +36,13 @@
     { key: "dead_share", label: "Dead air, share of the video", get: heard((s, v) => Math.round(100 * total(s.quiet) / v.seconds)), show: (n) => `${n}%` },
     { key: "movement", label: "Movement, share of the picture", get: (v) => (v.motion ? movement(v) : null), show: (n) => `${n}%` },
     { key: "still", label: "Nothing moves for over 4 seconds", get: (v) => (v.still ? v.still.length : null), show: (n) => count(n, "time") },
+    { key: "soft_back", label: "Soft background, estimate", get: (v) => v.focus?.back ?? null, show: (n) => `${n}% of the still parts` },
+    { key: "smear", label: "Motion blur, estimate", get: (v) => v.focus?.smear ?? null, show: (n) => `${n}% of the moving parts` },
   ];
+  // How one row is called and written, for a number that is not from a video itself, such as a middle.
+  const about = (key) => { const { label, show } = ROWS.find((r) => r.key === key); return { label, format: (n) => show(round1(n)) }; };
   const SOUND_ROWS = ["loudness", "opening_sound", "sound_jump", "dead_air", "dead_share"];
-  const missing = (v, key) => (SOUND_ROWS.includes(key) && v.sound !== undefined ? (v.sound && !v.sound.hook ? "Silent" : v.sound ? "Too short" : "No sound found") : v.motion ? "Too short" : "Not measured");
+  const missing = (v, key) => (["soft_back", "smear"].includes(key) ? (v.focus ? "Too little to judge" : v.focus === null ? "Video too small to judge" : "Not measured") : SOUND_ROWS.includes(key) && v.sound !== undefined ? (v.sound && !v.sound.hook ? "Silent" : v.sound ? "Too short" : "No sound found") : v.motion ? "Too short" : "Not measured");
   const rows = (v) => ROWS.map(({ key, label, get, show }) => { const value = get(v); return { key, label, value, show: value === null ? missing(v, key) : show(value) }; });
 
   // The same rows with the lowest and highest number of a pack beside them. range is "" when the pack has no such number.
@@ -70,12 +74,12 @@
     return out.sort((a, b) => a.at - b.at || a.to - b.to);
   }
 
-  // Everything the page and the report files need. null when only the cuts were measured (the library videos).
+  // Everything the page and the report files need. null when only the cuts are known.
   function report(v, pack = null) {
     if (v.sound === undefined && !v.motion) return null;
-    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [] };
+    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.focus !== undefined && { focus: v.focus }) };
   }
 
-  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not counted. Movement is the share of the picture that changes in a tenth of a second. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
-  globalThis.SIGNALS = { file, rows, beside, flags, report, NOTE };
+  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not counted. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
+  globalThis.SIGNALS = { file, rows, about, beside, flags, report, NOTE };
 })();

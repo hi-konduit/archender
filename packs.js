@@ -20,6 +20,7 @@
     const seconds = number(v.seconds, 0.1, LONGEST), cuts = numbers(v.cuts, 0, seconds, 2000), out = { name: text(v.name, 200) || "Video", seconds, cuts };
     need(cuts.every((t, i) => !i || t > cuts[i - 1]));
     if (v.motion !== undefined) { out.motion = numbers(v.motion, 0, 100, 2000); out.still = spans(v.still, seconds); }
+    if (v.focus !== undefined) out.focus = v.focus && { back: v.focus.back === null ? null : number(v.focus.back, 0, 100), smear: v.focus.smear === null ? null : number(v.focus.smear, 0, 100) };
     if (v.sound === null) out.sound = null;
     else if (v.sound !== undefined) {
       const s = v.sound, h = s?.hook;
@@ -46,11 +47,12 @@
     return make(data.name, data.videos, data.made);
   }
 
-  // Packs made from the real Shorts in the library. Only their cuts were measured, not their sound or movement.
+  // Packs made from the real Shorts in the library.
   const STARTERS = [["breakout", "breakouts"], ["famous", "famous creators"]];
+  const measured = ({ seconds, cuts, motion, still, focus, sound }) => ({ seconds, cuts, motion, still, focus, sound });
   const starters = (library) => STARTERS.flatMap(([type, label]) => Object.entries({ story: "Story", business: "Small business", explainer: "Explainer" }).map(([genre, name]) => ({
     id: `starter-${genre}-${type}`, starter: true, name: `${name}: ${label}`,
-    videos: C.measured(genre, library).filter((v) => v.type === type).map((v) => ({ id: v.id, name: v.title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || v.title, creator: v.creator, seconds: v.seconds, cuts: v.cuts })),
+    videos: C.measured(genre, library).filter((v) => v.type === type).map((v) => ({ id: v.id, name: v.title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || v.title, creator: v.creator, ...measured(v) })),
   }))).filter((p) => p.videos.length >= LEAST);
 
   // The browser's own database. Without it (some private windows) packs last until the page is closed.
