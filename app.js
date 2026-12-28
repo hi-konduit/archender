@@ -215,10 +215,11 @@
         const pictures = await stills(file, mine.seconds);
         say.textContent = "The AI is looking at the pictures…";
         const a = await A.look(mine, pictures, L), by = new Map(C.measured(mine.genre, L).map((v) => [v.id, same(v)]));
+        if (!a.claims.length) throw new Error("None of the AI's ideas passed our checks. You can try again.");
         const rowsOf = a.videos.map((id) => by.get(id)), longest = Math.max(mine.seconds, ...rowsOf.map((v) => v.length));
         box.dataset.done = "1";
         box.replaceChildren(el("div", { className: "card" }, el("h2", {}, "Ideas from AI"),
-          a.claims.length ? claims(a.claims) : el("p", {}, "The AI had no idea that the videos back up."),
+          claims(a.claims),
           el("p", { className: "note" }, `AI wrote these guesses from ${pictures.length} still pictures and the numbers above. It did not hear your video or see it move.`),
           a.dropped ? el("p", { className: "note" }, "A guess was left out because it did not pass our checks.") : ""),
           ...(rowsOf.length ? [el("h2", { className: "over" }, "The videos it used"), el("div", { className: "rows" }, ...rowsOf.map((v) => row(v, longest)))] : []));
