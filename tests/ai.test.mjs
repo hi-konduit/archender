@@ -75,3 +75,18 @@ test("Check mine may call a creator's video famous, not promise it", async () =>
   assert.equal(look(`${x.creator}'s famous video may be a model.`), 1);
   assert.equal(look(`Like ${x.creator}, yours could be famous.`), 0);
 });
+
+test("the AI is not asked about things nobody looked at", async () => {
+  const calls = [], real = globalThis.fetch;
+  globalThis.fetch = async (url) => { calls.push(url); throw new Error("no call expected"); };
+  try {
+    for (const q of ["Do hashtags matter?", "Does #shorts help?", "What time should I post?", "Best day to publish a story", "How often should I upload?", "Why do thumbnails work?"]) {
+      const a = await globalThis.AI.ask(q, L);
+      assert.deepEqual([a.kind, a.claims], ["none", []], q);
+      assert.match(a.text, /Nobody looked at hashtags/);
+    }
+    assert.deepEqual(calls, []);
+  } finally { globalThis.fetch = real; }
+  assert.match(system(L), /Nobody looked at hashtags/);
+  for (const q of ["Do fast cuts matter more than hashtags?", "When should the first cut be?", "How do I open a story?"]) assert.equal(globalThis.ENGINE.answer(q, L).kind, "answer", q);
+});

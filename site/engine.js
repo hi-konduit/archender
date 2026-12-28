@@ -15,6 +15,8 @@
     ["editing", /\b(edit\w*|spac(e|ed|ing)|pac(e|ed|ing)|cuts?|cutting|scenes?|shots?|transitions?|fast|slow|speed|rhythm|visuals?|clips?|timing)\b/, ["gap", "longest_still", "captions", "speed"]],
     ["why", /\b(why|popular\w*|viral\w*|blow\w* up|blew up|break ?outs?|hits?|flop\w*|fail\w*|views?|success\w*|work(s|ed)?|algorithm|secret|difference|better)\b/, []],
   ];
+  // Nobody looked at these. A fact about cuts or length would only look like an answer.
+  const UNSEEN = /#\w|\b(?:hash ?tags?|thumbnails?|descriptions?|(?:post|upload|publish)(?:ing)? (?:time|schedule)|(?:when|what (?:time|day)|how often|how many times|best (?:time|day))\b.*\b(?:post|upload|publish)(?:ing)?)\b/i;
   const sec = (value, n = Math.round(value * 10) / 10) => `${n} second${n === 1 ? "" : "s"}`;
   // say: the counted fact. hint: what a real difference may mean, for more (up) or less (down).
   const FEATURES = {
@@ -80,6 +82,9 @@
       const ids = library.videos.filter((v) => v.creator === u.creator).map((v) => v.id);
       if (ids.length === 1) return { kind: "video", id: ids[0] };
       return { kind: "list", text: `The library has ${ids.length} videos by ${u.creator}. Open one to see how it was edited.`, claims: [], videos: ids };
+    }
+    if (UNSEEN.test(question) && (!u.topic || u.topic === "why")) {
+      return { kind: "none", unseen: true, claims: [], text: "I can't answer that. Nobody looked at hashtags, thumbnails, descriptions or posting times for these videos. Try asking how a Short opens, gets edited, sounds or ends." };
     }
     if (!u.topic && !u.genres.length) {
       return { kind: "none", claims: [], text: "I can't answer that from these videos. I know how story, small business and explainer Shorts open, get edited, sound and end, and how their views compare." };

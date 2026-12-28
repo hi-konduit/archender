@@ -28,14 +28,15 @@
 Reply with one JSON object and nothing else:
 {"can_answer": true, "facts": ["story.gap"], "guesses": [{"text": "...", "videos": ["VIDEO_ID"]}], "videos": ["VIDEO_ID"]}
 
-facts: 0 to 3 names from FACTS that answer the question directly. The app shows their text, so do not repeat it. Prefer the genre the person makes. Use "all" facts only when no genre fits.
+facts: 0 to 3 names from FACTS that answer the question directly. A fact about cuts or music does not answer a question about something else: then give no facts. The app shows their text, so do not repeat it. Prefer the genre the person makes. Use "all" facts only when no genre fits.
 guesses: 1 to 3 pieces of advice that answer the question. Each is 1 or 2 short sentences in everyday words, with a word like "may" or "could". Name what a video did, and list the 1 to 3 videos you used. Use a number only if it is written in those videos or in the facts you picked, and write it in digits.
 videos: 3 to 5 videos worth opening for this question.
 A "luck" of 0.05 or more means the difference could easily be luck. Never say that such a difference causes views.
 "breakout" did 10 or more times the creator's normal views. "flop" did under a third. Famous creators get views anyway.
 Never write a video ID in a text. Use the creator's name.
 Never promise views, say what made a video succeed, write a link or ask for personal details.
-If the question is not about making short videos, or nothing here helps, reply {"can_answer": false, "facts": [], "guesses": [], "videos": []}.
+Nobody looked at hashtags, thumbnails, descriptions, the time of posting or how often to post.
+If the question is about one of those, is not about making short videos, or nothing here helps, reply {"can_answer": false, "facts": [], "guesses": [], "videos": []}.
 
 FACTS
 ${list}
@@ -158,6 +159,8 @@ ${videos}`;
   }
 
   async function ask(question, library) {
+    const own = E.answer(question, library);
+    if (own.unseen) return own; // nobody looked at this, so the AI could only guess
     const { text } = await call("/api/ask", "POST", { system: system(library), question });
     const a = check(text, library);
     if (!a) throw new Error("The AI's answer did not pass our checks.");
