@@ -1,7 +1,7 @@
 // Viewer drops: reading the numbers, finding the sharp drops and matching them with the video. All viewer numbers here are made up for the test.
 import test from "node:test";
 import assert from "node:assert/strict";
-for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "retention", "next", "export"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export"]) await import(`../site/${f}.js`);
 const { RETENTION: R, NEXT, EXPORT, LIBRARY: L } = globalThis;
 
 const TWO = [{ at: 0, percent: 100 }, { at: 3, percent: 68 }, { at: 12, percent: 42 }];

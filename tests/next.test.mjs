@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "retention", "next", "export", "ai"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export", "ai"]) await import(`../site/${f}.js`);
 const { NEXT, REPORT, EXPORT, AI, CHECK, SIGNALS, LIBRARY: L } = globalThis;
 
 const GOOD = { lufs: -14, energy: [], quiet: [], hook: { start: 0, rise: 12, at: 0.5, against: 1, flat: "" } };

@@ -98,6 +98,34 @@
       now ? el("p", { className: "note", "data-part": "read" }, `Using ${now.points.length - (now.assumed_start ? 1 : 0)} points, from ${clock(now.points[now.assumed_start ? 1 : 0].at)} to ${clock(now.points.at(-1).at)}.${now.assumed_start ? " They start later than 0:00, so we took 100% as the start (the dashed line)." : ""} ${globalThis.RETENTION.ABOUT}`) : "");
   }
 
+  // The form for what is said. now: { words, times, typed_text } or null. use(data or null) draws the result again.
+  function opening(plan, now, use) {
+    const { el } = globalThis.UI, o = plan.opening_line, id = "said-text", say = el("p", { className: "note", role: "status" });
+    const text = el("textarea", { id, rows: 3, spellcheck: false, placeholder: "1\n00:00:00,000 --> 00:00:01,700\nIn this town, nobody can lie.", value: now?.typed_text || "" });
+    const read = () => { try { use({ ...globalThis.HOOK.read(text.value), typed_text: text.value }); } catch (e) { say.textContent = e.message; } };
+    const pick = el("input", { type: "file", id: "said-file", accept: ".srt,.vtt,.json,.txt,text/vtt,application/json,text/plain", className: "hidden", onchange: async () => {
+      const file = pick.files[0];
+      pick.value = "";
+      if (!file) return;
+      if (file.size > 2_000_000) { say.textContent = "This file is too big for one transcript."; return; }
+      text.value = await file.text();
+      read();
+    } });
+    const fact = (name, value) => el("div", { className: "part" }, el("dt", {}, name), el("dd", { className: "show" }, value));
+    const timed = o && o.ends !== null, about = o?.times === "line" ? "about " : "";
+    return el("section", { className: "card opening-line" }, el("h2", {}, "Your opening line"),
+      ...(o ? [el("p", { className: "quote" }, `“${o.line}”`), el("dl", { className: "score-parts" }, fact("Words in the line", String(o.words)),
+        fact(timed ? "The line ends at" : "Time at a normal speed", timed ? `${about}${o.ends.toFixed(1)} s` : `about ${o.estimated_seconds} s`), ...(timed ? [fact("Words in the first 3 seconds", String(o.words_in_opening))] : []),
+        fact("Speed in those seconds", o.pace ? `${about}${o.pace.words_per_second} words a second, ${o.pace.words_per_minute} a minute` : "Add times to see it"), fact("Leaves something open", o.opens ? `Yes: “${o.opens.words}”` : "Nothing found")),
+        el("p", {}, o.facts.slice(timed ? 2 : 1).join(" ")), o.tips.length ? el("ul", {}, ...o.tips.map((t) => el("li", {}, el("b", {}, `${t.title}. `), t.text))) : el("p", {}, "We found nothing to change by these rules."),
+        el("details", { className: "how" }, el("summary", {}, "How this is counted"), el("p", {}, o.about))] : [el("p", {}, "Add what you say in the video. You see how many words fit in the first 3 seconds, how fast you say them, and how to make the line stronger.")]),
+      el("details", { className: "how saidform", open: Boolean(now?.typed_text) }, el("summary", {}, "Add your subtitles or a transcript"),
+        el("form", { onsubmit: (e) => { e.preventDefault(); read(); } }, el("label", { htmlFor: id }, "What you say, with times"), text,
+          el("p", { className: "note" }, "SRT, VTT or the JSON from Whisper. Plain text works too, without the speed. It stays on this computer."),
+          el("div", { className: "acts" }, el("button", { className: "go" }, "Look at my opening"), pick, el("label", { className: "plain", htmlFor: "said-file" }, "Choose a file"),
+            now?.typed_text ? el("button", { className: "plain", type: "button", "data-act": "forget-said", onclick: () => use(null) }, "Take it out") : ""), say)));
+  }
+
   // Save buttons: the file is built here from the report and downloaded on this computer only.
   function exports(report) {
     const { el } = globalThis.UI;
@@ -123,5 +151,5 @@
       say);
   }
 
-  globalThis.PANEL = { diagnosis, next, retention, exports };
+  globalThis.PANEL = { diagnosis, next, retention, opening, exports };
 })();

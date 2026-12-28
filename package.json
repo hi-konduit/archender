@@ -1,6 +1,6 @@
 {
   "name": "archender",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Ask how popular YouTube Shorts are made. Get a short answer, with the videos behind it.",
   "license": "MIT",
   "type": "module",

@@ -53,7 +53,7 @@
   }
 
   // The ordered list. kind "problem": a measured moment that is worth a look in any video. kind "choice": only if you want the pace of the videos you compare with.
-  function fixes(v, d, signals, bench, library) {
+  function fixes(v, d, signals, bench, library, hook) {
     const out = [], flags = signals?.flags || [], of = (kind) => flags.filter((f) => f.kind === kind);
     const add = (gap, kind, title, fact, action, check, more = {}) => out.push({ gap, kind, title, fact, action, check, moments: [], ask_first: null, caution: null, score: null, ...more });
 
@@ -74,6 +74,16 @@
     if (still.length) add("still_picture", "problem", still.length === 1 ? "Move the still picture" : `Move ${count(still.length, "still picture")}`,
       `The picture stays the same at ${at(still)}. The longest time is ${sec(Math.max(...still.map((f) => f.to - f.at)))}.`,
       "Cut to another shot, zoom in slowly, or put new text on the screen.", "No still picture is flagged.", { moments: still.map(span), ask_first: "Is the still picture on purpose?" });
+
+    const covered = of("covered"), zones = covered.length ? globalThis.SAFE.check(v.safe) : null;
+    if (zones) {
+      const S = globalThis.SAFE, apps = Object.values(zones.apps), hit = apps.filter((a) => a.share), under = [...new Set(zones.moments.flatMap((m) => m.under))];
+      add("covered_text", "problem", "Move the text out from under the app", `Text sits where the app puts its own things at ${at(covered)}. Share of the time with text, by our estimate: ${list(apps.map((a) => `${a.name} ${a.share}%`))}. That text sits between ${zones.highest}% and ${zones.lowest}% of the height, counted from the top.`,
+        globalThis.SIGNALS.move(under), `No covered text is flagged. In ArchEnder, switch the ${hit[0].name} zones on over the video to see it.`, { moments: covered.map(span), ask_first: `Will you post this on ${hit.length > 1 ? `${hit.slice(0, -1).map((a) => a.name).join(", ")} or ${hit.at(-1).name}` : hit[0].name}?`,
+          caution: `No app says how much of a normal post it covers. We left ${Math.round(S.FREE.top)}% free at the top, ${Math.round(100 - S.FREE.bottom)}% at the bottom and ${Math.round(100 - S.FREE.right)}% at the right. Check it once on your own phone.` });
+    }
+    if (hook?.tips.length) add("first_line", "choice", hook.tips.length === 1 ? hook.tips[0].title : "Rewrite the first line", hook.facts.join(" "), hook.tips.map((t) => (hook.tips.length === 1 ? t.text : `${t.title}: ${t.text}`)).join(" "), "Read the new line out loud. A friend should want to know what comes next.",
+      { moments: hook.ends === null ? [] : [{ from: Math.min(hook.starts, v.seconds), to: Math.min(hook.ends, v.seconds) }], caution: "This is ordinary writing advice from a list of words. We did not test whether it gets more views." });
 
     if (!d) return out;
     const next = d.pack ? `the videos in “${d.pack}”` : `our breakout ${E.GENRES[d.genre].name}`, middle = (p) => (d.pack ? p.middle : p.hits);
@@ -153,10 +163,12 @@
     loudness: { row: "loudness", first: -1, most: "are the loudest", look: "How loud the voice is next to the music.", search: "loudness LUFS short video", shows: (v) => `Loudness ${heard(v, "loudness")}` },
     movement: { row: "movement", first: -1, most: "have the most movement in the picture", look: "How the camera, the people and the captions move inside one shot.", search: "camera movement slow zoom short video",
       shows: (v) => `Movement ${heard(v, "movement")} of the picture` },
+    covered_text: { row: "covered", first: 1, most: "keep their text clear", look: "How high the captions sit, and what is still readable under the buttons in the app itself.", search: "safe zone captions Reels TikTok Shorts",
+      shows: (v) => `Text under app buttons ${heard(v, "covered")}` },
     first_line: { look: "The first line, and what question it leaves open.", search: "short video first line hook writing",
       shows: (v) => (v.line ? `First line: “${v.line.length > 110 ? `${v.line.slice(0, v.line.slice(0, 110).lastIndexOf(" "))}…` : v.line}”` : "") },
   };
-  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line" };
+  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", covered_text: "where the captions sit" };
   const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
   const card = (v, shows) => ({ id: v.id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${v.id}`, shows });
 
@@ -180,7 +192,7 @@
       const s = STUDY[gap], out = { gap, topic: WORDS[gap], look_for: s.look, numbers: "", videos: [], niche: null, from_pack: [], search: s.search, note: "" };
       if (gap === "first_line") {
         out.videos = pool.filter((v) => v.line).sort((a, b) => b.times_normal - a.times_normal).slice(0, 3).map((v) => card(v, s.shows(v)));
-        out.note = steps.some((s) => s.gap === "drop") ? "Nothing we measured fits the drop, so look at the idea and the words next." : "Your numbers show no gap, so look at the idea and the words next.";
+        out.note = steps.some((s) => s.gap === "drop") ? "Nothing we measured fits the drop, so look at the idea and the words next." : steps.some((s) => s.gap === "first_line") ? "These are first lines of real breakouts. Read how much they leave out." : "Your numbers show no gap, so look at the idea and the words next.";
         return out;
       }
       const value = s.row ? (v) => signal(v, s.row).value : s.value, format = s.row ? globalThis.SIGNALS.about(s.row).format : sec;
@@ -226,25 +238,29 @@
         ? { topic: "If the blur looks good", how: "The numbers only estimate how much blur there is. Pause on the busiest moment and look at it full size.", times: busiest(v) }
         : { topic: "Motion blur and depth of field", how: `${signals?.focus === null ? "This video is too small to judge it. " : signals?.focus ? "There is too little to judge in this video. " : ""}Pause on the busiest moment and look at it full size.`, times: busiest(v) },
       { topic: "If a silence is planned", how: "Only the person who made the video knows. Ask them before you cut it.", times: (signals?.flags || []).filter((f) => f.kind === "dead").map((f) => f.at).slice(0, 6) },
+      ...(v.safe?.length ? [] : [{ topic: "Text under the app's buttons", how: `${v.safe === null ? "This video is not 9:16, so the zones do not fit it. " : v.safe ? "We found no captions or titles in this video. " : ""}Look at the video in the app before you post it. The buttons cover the right side and the bottom.`, times: [] }]),
       { topic: "The idea, the story and the captions", how: "Show it to somebody who has not seen it, and ask what they remember.", times: [] },
     ];
   }
 
-  // video: { seconds, cuts, motion?, still?, sound?, retention? }. retention: from RETENTION.parse. bench: a genre, a pack (see packs.js) or null.
+  const clear = (v) => { const c = globalThis.SAFE.check(v.safe); return c && !c.moments.length; };
+  // video: { seconds, cuts, motion?, still?, sound?, retention?, safe?, opening? }. opening: from HOOK.read. retention: from RETENTION.parse. bench: a genre, a pack (see packs.js) or null.
   function plan(video, bench, library) {
     const pack = bench && typeof bench === "object" ? bench : null, genre = pack ? null : bench || null;
     const signals = globalThis.SIGNALS.report(video), d = genre || pack ? R.diagnose(video, bench, library) : null;
+    const hook = video.opening ? globalThis.HOOK.report(video.opening, library) : null;
     const viewers = video.retention ? globalThis.RETENTION.report(video, signals?.flags || [], video.retention) : null;
-    const steps = withDrops(fixes(video, d, signals, bench, library), viewers).map((f, i) => ({ priority: i + 1, ...f }));
+    const steps = withDrops(fixes(video, d, signals, bench, library, hook), viewers).map((f, i) => ({ priority: i + 1, ...f }));
     const keep = [
       ...(d ? ["hook", "pacing"].filter((k) => d[k].score >= FINE).map((k) => `${k === "hook" ? "The speed of your opening" : "How often you cut"}: ${d[k].score} out of 100, so it needs no more speed.`) : []),
       ...(signals?.sound?.hook && !signals.sound.quiet.length ? ["The sound has no dead air."] : []),
+      ...(clear(video) ? ["The text stays clear of the buttons of TikTok, Reels and Shorts, by our estimate."] : []),
       ...(signals?.motion.length && !signals.still.length ? ["The picture never stays still for over 4 seconds."] : []),
     ];
     const do_first = steps.length ? `${steps[0].title}. ${steps[0].action}` : null;
     const summary = steps.length ? `${count(steps.length, "thing")} to look at, the first one first.` : signals ? "We measured no problem to fix. The numbers can't judge the idea or the story." : "The cuts show no gap. The sound and the movement were not measured.";
     const sharp = viewers && (viewers.drops.length ? `Your viewers drop sharply ${viewers.drops.length === 1 ? "once" : `${viewers.drops.length + viewers.more_drops} times`}. ` : "Your retention numbers show no sharp drop. ");
-    return { rules: viewers ? RULES_VIEWERS : RULES, summary: `${sharp || ""}${summary}`, do_first, fixes: steps, keep, estimates: estimates(signals, library), ...(viewers && { retention: { ...viewers, drops: viewers.drops.map((x) => ({ ...x, text: globalThis.RETENTION.explain(x) })) } }), research: research(video, steps, genre, pack, library, signals), not_measured: unknowns(video, d, signals, viewers), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
+    return { rules: viewers ? RULES_VIEWERS : RULES, summary: `${sharp || ""}${summary}`, do_first, fixes: steps, keep, estimates: estimates(signals, library), ...(hook && { opening_line: hook }), ...(globalThis.SAFE.check(video.safe) && { safe_zones: { ...globalThis.SAFE.check(video.safe), about: globalThis.SAFE.NOTE } }), ...(viewers && { retention: { ...viewers, drops: viewers.drops.map((x) => ({ ...x, text: globalThis.RETENTION.explain(x) })) } }), research: research(video, steps, genre, pack, library, signals), not_measured: unknowns(video, d, signals, viewers), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
   }
 
   // The plan as Markdown lines. text: makes words from people and titles safe (export.js).
@@ -272,6 +288,18 @@
     }
     if (p.keep.length) out.push("### Keep", "", ...p.keep.map((t) => `- ${text(t)}`), "");
     if (p.estimates?.length) out.push("### Estimates", "", ...p.estimates.map((e) => field(text(e.topic), text(e.text))), "");
+    if (p.opening_line) {
+      const o = p.opening_line;
+      out.push("### Opening line", "", field("Line", text(o.line)), field("Words", o.words), field("Spoken from and to", o.ends === null ? `unknown, about ${o.estimated_seconds} s at a normal speed` : `${round1(o.starts)} s to ${round1(o.ends)} s${o.times === "line" ? " (estimate)" : ""}`),
+        field("Words in the first 3 seconds", o.words_in_opening ?? "unknown"), field("Speaking speed in the first 3 seconds", o.pace ? `${o.pace.words_per_second} words a second, ${o.pace.words_per_minute} a minute` : "unknown"),
+        field("Leaves something open", o.opens ? `yes, it ${text(o.opens.why)}: “${text(o.opens.words)}”${o.opens.at === null ? "" : ` at ${round1(o.opens.at)} s`}` : "no question or hint found by our word list"),
+        ...(o.tips.length ? o.tips.map((t) => field(`Tip, ${t.title[0].toLowerCase()}${t.title.slice(1)}`, text(t.text))) : [field("Tip", "none")]), "", text(o.about), "");
+    }
+    if (p.safe_zones) {
+      const z = p.safe_zones, apps = Object.values(z.apps);
+      out.push("### Text and the buttons of the app", "", "| App | Text covered in a normal post (estimate) | Text outside the app's own zone for paid ads |", "| --- | --- | --- |", ...apps.map((a) => `| ${a.name} | ${a.share}% of the time with text | ${a.share_as_ad}% |`), "",
+        ...z.moments.map((m) => field(`${round1(m.from)} s to ${round1(m.to)} s`, `${list(m.apps.map((id) => z.apps[id].name))}, under: ${m.under.join(", ").toLowerCase()}`)), ...(z.moments.length ? [""] : []), text(z.about), "");
+    }
     out.push(`### Research list: ${count(p.research.length, "topic")}`, "");
     p.research.forEach((r, i) => {
       const videos = [...r.from_pack.map((v) => ({ creator: "your pack", title: text(v.name), shows: v.shows })), ...r.videos.map((v) => ({ creator: text(v.creator), genre: GENRE[v.genre], title: `[${text(v.title)}](${v.link})`, shows: v.shows }))];

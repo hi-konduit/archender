@@ -1,20 +1,22 @@
 // Puts 2 to 5 of your own videos in order, by what was measured. Used by "archender compare" and by the MCP tool compare_videos.
-import { open } from "./films.mjs";
+import { basename } from "node:path";
+import { open, transcript } from "./films.mjs";
 const { LIBRARY: L, ENGINE: E, NEXT, PACKS, REPORT, SIGNALS, CHECK } = globalThis;
 export const KINDS = Object.keys(E.GENRES);
 const round1 = (n) => Math.round(n * 10) / 10, sec = (n) => `${round1(n)} second${round1(n) === 1 ? "" : "s"}`;
-const ABOUT = "The order is the middle of the hook score and the pacing score. With the same middle, fewer measured problems comes first, and then the bigger sound jump. A score says how fast a video is cut, not how good it is. Nothing here predicts views. Soft background and motion blur are estimates.";
+const ABOUT = "The order is the middle of the hook score and the pacing score. With the same middle, fewer measured problems comes first, and then the bigger sound jump. A score says how fast a video is cut, not how good it is. Nothing here predicts views. Soft background, motion blur and text under app buttons are estimates.";
 
 // videos: 2 to 5 measured videos. kind: a kind of Short from the library, or null to compare them only with each other.
 export function rank(videos, kind = null) {
   const seen = new Map(), named = videos.map((v) => { const n = (seen.get(v.name) || 0) + 1; seen.set(v.name, n); return n > 1 ? { ...v, name: `${v.name} (${n})` } : v; });
   const bench = kind || { name: "this comparison", videos: named };
   const rows = named.map((v) => {
-    const d = REPORT.diagnose(v, bench, L), { fixes } = NEXT.plan(v, bench, L), now = Object.fromEntries(SIGNALS.rows(v).map((r) => [r.key, r])), first = fixes[0];
+    const d = REPORT.diagnose(v, bench, L), { fixes, safe_zones, opening_line } = NEXT.plan(v, bench, L), now = Object.fromEntries(SIGNALS.rows(v).map((r) => [r.key, r])), first = fixes[0];
     const n = (key) => ({ value: now[key].value, show: now[key].show });
     return { place: 0, name: v.name, seconds: v.seconds, speed: (d.hook.score + d.pacing.score) / 2, hook_score: d.hook.score, pacing_score: d.pacing.score,
       first_cut: v.cuts[0] ?? null, opening_cuts: d.opening.cuts, new_shot_every: d.pacing.parts[0].value, longest_shot: d.pacing.parts[1].value, cuts: v.cuts.length,
-      loudness: n("loudness"), sound_jump: n("sound_jump"), dead_air: n("dead_air"), dead_air_share: n("dead_share"), movement: n("movement"), soft_background: n("soft_back"), motion_blur: n("smear"),
+      loudness: n("loudness"), sound_jump: n("sound_jump"), dead_air: n("dead_air"), dead_air_share: n("dead_share"), movement: n("movement"), soft_background: n("soft_back"), motion_blur: n("smear"), covered_text: { ...n("covered"), apps: safe_zones ? Object.fromEntries(Object.entries(safe_zones.apps).map(([id, a]) => [id, a.share])) : null, at: safe_zones ? safe_zones.moments.map((m) => m.from) : [] },
+      opening_line: opening_line ?? null,
       lower_score: d.hook.score === d.pacing.score ? null : d.hook.score < d.pacing.score ? "hook" : "pacing",
       problems: fixes.filter((f) => f.kind === "problem").length,
       top_fix: first ? { title: first.title, kind: first.kind, at: first.moments.map((m) => round1(m.from)), fact: first.fact, action: first.action, ask_first: first.ask_first } : null };
@@ -36,10 +38,15 @@ export function rank(videos, kind = null) {
   };
 }
 
-export async function compare(files, kind = null, onProgress) {
+// transcripts: one for each file, in the same order, or null for none.
+export async function compare(files, kind = null, onProgress, transcripts = []) {
   if (!Array.isArray(files) || files.length < PACKS.LEAST || files.length > PACKS.MOST || !files.every((f) => typeof f === "string" && f)) throw new Error(`Give ${PACKS.LEAST} to ${PACKS.MOST} files: videos, or JSON reports saved by ArchEnder.`);
   if (kind !== null && !KINDS.includes(kind)) throw new Error(`kind must be one of: ${KINDS.join(", ")}.`);
-  const found = await open(files, onProgress), good = found.filter((f) => f.video), skipped = found.flatMap((f, i) => (f.error ? [{ file: files[i], why: f.error }] : []));
+  if (!Array.isArray(transcripts) || transcripts.length > files.length) throw new Error("Give at most one transcript for each video, in the same order.");
+  const said = await Promise.all(transcripts.map((t) => (t ? transcript(t) : null))); // before the slow part, so a wrong file stops at once
+  const found = await open(files, onProgress);
+  said.forEach((opening, i) => { if (opening && found[i].video) found[i].video.opening = opening; });
+  const good = found.filter((f) => f.video), skipped = found.flatMap((f, i) => (f.error ? [{ file: files[i], why: f.error }] : []));
   if (good.length < PACKS.LEAST) throw new Error(`There are not enough videos to compare. ${skipped.map((s) => `${s.file}: ${s.why}`).join(" ")}`);
   return { ...rank(good.map((f) => f.video), kind), skipped };
 }
@@ -51,23 +58,28 @@ export function markdown(c) {
   return ["# ArchEnder: videos compared", "", `${n} videos, next to ${c.compared_with}.`, "",
     `- Strongest measured opener: ${and(c.strongest.opener.names)}. ${c.strongest.opener.why}`,
     `- Strongest measured pacing: ${and(c.strongest.pacing.names)}. ${c.strongest.pacing.why}`, "",
-    "| Place | Video | Hook score | Pacing score | First cut | New shot every | Loudness | Opening sound jump | Dead air | Movement | Soft background (estimate) | Motion blur (estimate) | Measured problems |",
-    `|${" --- |".repeat(13)}`,
-    ...c.videos.map((v) => `| ${[v.place, cell(v.name), v.hook_score, v.pacing_score, time(v.first_cut), time(v.new_shot_every), v.loudness.show, v.sound_jump.show, v.dead_air.value ? `${v.dead_air.show}, ${v.dead_air_share.show} of the video` : v.dead_air.show, v.movement.show, v.soft_background.value === null ? v.soft_background.show : `${v.soft_background.value}%`, v.motion_blur.value === null ? v.motion_blur.show : `${v.motion_blur.value}%`, v.problems].join(" | ")} |`), "",
+    "| Place | Video | Hook score | Pacing score | First cut | New shot every | Loudness | Opening sound jump | Dead air | Movement | Soft background (estimate) | Motion blur (estimate) | Text under app buttons: TikTok, Reels, Shorts (estimate) | Measured problems |",
+    `|${" --- |".repeat(14)}`,
+    ...c.videos.map((v) => `| ${[v.place, cell(v.name), v.hook_score, v.pacing_score, time(v.first_cut), time(v.new_shot_every), v.loudness.show, v.sound_jump.show, v.dead_air.value ? `${v.dead_air.show}, ${v.dead_air_share.show} of the video` : v.dead_air.show, v.movement.show, v.soft_background.value === null ? v.soft_background.show : `${v.soft_background.value}%`, v.motion_blur.value === null ? v.motion_blur.show : `${v.motion_blur.value}%`, v.covered_text.apps ? ["tiktok", "reels", "shorts"].map((id) => `${v.covered_text.apps[id]}%`).join(", ") : v.covered_text.show, v.problems].join(" | ")} |`), "",
     "## First fix for each video", "",
     ...c.videos.map((v) => `${v.place}. **${cell(v.name)}**: ${v.top_fix ? `${v.top_fix.title} (${v.top_fix.kind === "problem" ? "measured problem" : "your choice"}${v.top_fix.at.length ? `, at ${v.top_fix.at.map(time).join(", ")}` : ""}). ${cell(v.top_fix.fact)} ${cell(v.top_fix.action)}${v.top_fix.ask_first ? ` Ask first: ${v.top_fix.ask_first}` : ""}` : `nothing was measured to fix.${v.lower_score ? ` Its lower score is the ${v.lower_score} score: ${v[`${v.lower_score}_score`]} of 100. That is about speed only, so it is no problem by itself.` : ""}`}`), "",
+    ...(c.videos.some((v) => v.covered_text.at.length) ? ["## Text under the app's buttons (estimate)", "", ...c.videos.filter((v) => v.covered_text.at.length).map((v) => `- **${cell(v.name)}**: at ${v.covered_text.at.map(time).join(", ")}`), ""] : []),
+    ...(c.videos.some((v) => v.opening_line) ? ["## Opening lines", "", "| Video | First line | Words | Ends at | Words in the first 3 seconds | Speed there | Leaves something open (word list) |", `|${" --- |".repeat(7)}`,
+      ...c.videos.filter((v) => v.opening_line).map(({ name, opening_line: o }) => `| ${[cell(name), cell(o.line), o.words, o.ends === null ? `about ${o.estimated_seconds} s` : `${time(o.ends)}${o.times === "line" ? " (estimate)" : ""}`, o.words_in_opening ?? "unknown", o.pace ? `${o.pace.words_per_minute} words a minute` : "unknown", o.opens ? cell(`${o.opens.words}${o.opens.at === null ? "" : `, at ${time(o.opens.at)}`}`) : "nothing found"].join(" | ")} |`), "",
+      ...c.videos.filter((v) => v.opening_line?.tips.length).flatMap(({ name, opening_line: o }) => [`**${cell(name)}**`, "", ...o.tips.map((t) => `- ${t.title}: ${cell(t.text)}`), ""]), c.videos.find((v) => v.opening_line).opening_line.about.replace(/^Your transcript has times for lines.*?estimate\. /, ""), ""] : []),
     ...(c.skipped.length ? ["## Not measured", "", ...c.skipped.map((s) => `- ${cell(s.file)}: ${s.why}`), ""] : []), c.about, ""].join("\n");
 }
 
-const USAGE = `Usage: archender compare VIDEO VIDEO [VIDEO..] [--kind ${KINDS.join("|")}] [--json]
-Puts 2 to 5 videos in order. A JSON report saved by ArchEnder also works. A sharp video can take a minute or more the first time.`;
+const USAGE = `Usage: archender compare VIDEO VIDEO [VIDEO..] [--kind ${KINDS.join("|")}] [--transcript FILE..] [--json]
+Puts 2 to 5 videos in order. Give --transcript once for each video, in the same order, and "-" to skip one. A JSON report saved by ArchEnder also works. A sharp video can take a minute or more the first time.`;
 // The command. Gives the exit code. The table goes to stdout, everything else to stderr.
 export async function command(args) {
-  const files = [];
+  const files = [], transcripts = [];
   let kind = null, json = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--json") json = true;
     else if (args[i] === "--kind") kind = args[++i] ?? "";
+    else if (args[i] === "--transcript") { const t = args[++i]; transcripts.push(!t || t === "-" ? null : t); }
     else if (args[i] === "--help" || args[i] === "-h") { console.log(USAGE); return 0; }
     else if (args[i].startsWith("--")) { console.error(`Unknown option: ${args[i]}\n${USAGE}`); return 1; }
     else files.push(args[i]);
@@ -75,8 +87,31 @@ export async function command(args) {
   if (!files.length) { console.error(USAGE); return 1; }
   const told = new Map();
   try {
-    const c = await compare(files, kind, (i, part) => { const p = Math.floor(part * 4) * 25; if (told.get(i) !== p) { told.set(i, p); console.error(`${files[i]}: ${p}%`); } });
+    const c = await compare(files, kind, (i, part) => { const p = Math.floor(part * 4) * 25; if (told.get(i) !== p) { told.set(i, p); console.error(`${files[i]}: ${p}%`); } }, transcripts);
     process.stdout.write(json ? `${JSON.stringify(c, null, 2)}\n` : markdown(c));
+    return 0;
+  } catch (e) { console.error(e.message); return 1; }
+}
+
+const CHECK_USAGE = `Usage: archender check VIDEO [--kind ${KINDS.join("|")}] [--line "FIRST SPOKEN LINE"] [--transcript FILE] [--json]
+Says what to research and fix next in one video, with the text under app buttons and the opening line. The transcript can be SRT, VTT, the JSON from Whisper, or plain text.`;
+// The same plan as on the page and in the MCP tool what_next.
+export async function checkCommand(args) {
+  const files = [], ask = {};
+  let json = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--json") json = true;
+    else if (["--kind", "--line", "--transcript"].includes(args[i])) ask[args[i].slice(2)] = args[++i] ?? "";
+    else if (args[i] === "--help" || args[i] === "-h") { console.log(CHECK_USAGE); return 0; }
+    else if (args[i].startsWith("--")) { console.error(`Unknown option: ${args[i]}\n${CHECK_USAGE}`); return 1; }
+    else files.push(args[i]);
+  }
+  if (files.length !== 1) { console.error(CHECK_USAGE); return 1; }
+  try {
+    const { whatNext } = await import("./mcp.mjs");
+    let told = -1;
+    const plan = await whatNext({ file: files[0], ...ask }, (_, part) => { const p = Math.floor(part * 4) * 25; if (p !== told) { told = p; console.error(`${files[0]}: ${p}%`); } });
+    process.stdout.write(json ? `${JSON.stringify(plan, null, 2)}\n` : `# ArchEnder: ${cell(basename(files[0]))}\n\n${NEXT.lines(plan, cell).join("\n")}\n`);
     return 0;
   } catch (e) { console.error(e.message); return 1; }
 }

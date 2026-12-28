@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 await import("../site/library.js");
-for (const f of ["focus", "measure", "sound", "signals"]) await import(`../site/${f}.js`);
+for (const f of ["focus", "safe", "measure", "sound", "hook", "signals"]) await import(`../site/${f}.js`);
 const { findCuts, features, changed, WIDE, TALL } = globalThis.MEASURE, L = globalThis.LIBRARY;
 
 // Made-up pictures: soft blobs of random colour, different for every scene number. The scene goes on when the camera moves.

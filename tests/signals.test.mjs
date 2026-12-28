@@ -1,7 +1,7 @@
 // Sound, movement, flags and reference packs, without a browser. The sounds are made here, so the right answer is known.
 import test from "node:test";
 import assert from "node:assert/strict";
-for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "export"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "export"]) await import(`../site/${f}.js`);
 const { SOUND, SIGNALS, MEASURE, PACKS, REPORT, CHECK, EXPORT, LIBRARY: L } = globalThis;
 
 // A 997 Hz tone. loud(t) is how high the wave goes (0 to 1) at second t.

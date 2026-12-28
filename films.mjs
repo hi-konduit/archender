@@ -7,9 +7,9 @@ import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync } from 
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-for (const name of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "retention", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
+for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
 
-const CODE = ["focus.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
+const CODE = ["focus.js", "safe.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"], BIGGEST = 5_000_000; // bytes in a saved report
 const STUCK = 120_000; // without any progress for this long, the browser is stopped
 const BROWSERS = [process.env.CHROMIUM, "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/snap/bin/chromium",
@@ -94,9 +94,20 @@ async function savedReport(path) {
   if (r?.app !== "ArchEnder" || r.kind !== "check") throw new Error("That is not an ArchEnder report of one video. Use “Save as JSON” under Check mine.");
   const s = r.signals;
   let video;
-  try { video = clean({ name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, focus: s.focus, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }) }); }
+  try { video = clean({ name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, focus: s.focus, safe: s.safe, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }), ...(r.opening && { opening: r.opening }) }); }
   catch { throw new Error("This report is damaged."); }
   return { video, report: r };
+}
+
+// What is said, for the opening line. input: the path of a transcript, or the transcript itself. Gives what HOOK.read gives.
+export async function transcript(input) {
+  if (typeof input === "string" && !input.includes("\n") && /\.(srt|vtt|json|txt)$/i.test(input.trim())) {
+    const path = input.trim();
+    let text;
+    try { if ((await stat(path)).size > BIGGEST) throw new Error("too big"); text = await readFile(path, "utf8"); } catch { throw new Error(`I can't read that transcript: ${path}`); }
+    return globalThis.HOOK.read(text);
+  }
+  return globalThis.HOOK.read(input);
 }
 
 // Every path is a video or a saved report. Gives { video, report? } or { error } for each, in the same order. onProgress(index, part from 0 to 1).
@@ -118,7 +129,7 @@ export async function open(paths, onProgress = () => {}) {
     const found = await browse(todo.map((t) => t.path), (k, part) => onProgress(todo[k].i, part));
     for (const [k, { i, path, cache }] of todo.entries()) {
       if (found[k].error) { out[i] = { error: found[k].error }; continue; }
-      const { seconds, cuts, motion, still, focus, sound } = found[k].video, video = { name: basename(path), seconds, cuts, motion, still, focus, sound };
+      const { seconds, cuts, motion, still, focus, safe, sound } = found[k].video, video = { name: basename(path), seconds, cuts, motion, still, focus, safe, sound };
       try { out[i] = { video: clean(video) }; } catch { out[i] = { error: "I can't measure this video." }; continue; }
       try { await mkdir(CACHE, { recursive: true }); await writeFile(`${cache}.${process.pid}`, JSON.stringify(video)); await rename(`${cache}.${process.pid}`, cache); } catch { /* it only has to be measured again */ }
     }

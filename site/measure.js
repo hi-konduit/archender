@@ -309,7 +309,8 @@
       const count = Math.max(1, Math.ceil(duration * RATE - 0.2));
       while (videos.length < Math.min(READERS, count)) videos.push(await open(url));
       const F = globalThis.FOCUS, size = F?.size(width, height), looks = []; // some pictures are also looked at in a bigger size, for focus.js
-      const pictures = async (times, from, to, every = 0) => {
+      const T = globalThis.SAFE?.isTall(width, height) ? globalThis.SAFE : null, texts = []; // and in tall videos, for the text (safe.js)
+      const pictures = async (times, from, to, every = 0, read = false) => {
         let ready = 0;
         return (await Promise.all(videos.map(async (video, part) => {
           const canvas = document.createElement("canvas"), out = [];
@@ -323,6 +324,13 @@
             big = canvas.getContext("2d", { willReadFrequently: true });
             big.imageSmoothingQuality = "medium";
           }
+          let page = null;
+          if (T && read) {
+            const canvas = document.createElement("canvas");
+            canvas.width = T.WIDE; canvas.height = T.TALL;
+            page = canvas.getContext("2d", { willReadFrequently: true });
+            page.imageSmoothingQuality = "high";
+          }
           const first = Math.floor(times.length * part / videos.length);
           for (const [k, time] of times.slice(first, Math.floor(times.length * (part + 1) / videos.length)).entries()) {
             await wait(video, "seeked", () => { video.currentTime = time + 0.01; });
@@ -332,16 +340,20 @@
               big.drawImage(video, 0, 0, size.width, size.height);
               looks.push({ i: first + k, widths: F.look(big.getImageData(0, 0, size.width, size.height).data, size.width, size.height) });
             }
+            if (page && (first + k) % T.EVERY === 0) {
+              page.drawImage(video, 0, 0, T.WIDE, T.TALL);
+              texts.push({ at: (first + k) / RATE, lines: T.lines(page.getImageData(0, 0, T.WIDE, T.TALL).data, T.WIDE, T.TALL) });
+            }
             onProgress(from + (to - from) * ++ready / times.length);
           }
           return out;
         }))).flat();
       };
-      const frames = await pictures(Array.from({ length: count }, (_, i) => i / RATE), 0, 0.8, F?.step(count));
+      const frames = await pictures(Array.from({ length: count }, (_, i) => i / RATE), 0, 0.8, F?.step(count), true);
       const look = suspects(frames), extra = await pictures(look.flatMap((i) => [(i - 2 / 3) / RATE, (i - 1 / 3) / RATE]), 0.8, 1);
       const closer = Object.fromEntries(look.map((i, k) => [i, extra.slice(2 * k, 2 * k + 2)]));
       onProgress(1);
-      return { frames, closer, seconds: round(duration), width, height, looks: size ? looks.sort((a, b) => a.i - b.i) : null };
+      return { frames, closer, seconds: round(duration), width, height, looks: size ? looks.sort((a, b) => a.i - b.i) : null, texts: T ? texts.sort((a, b) => a.at - b.at) : null };
     } finally {
       for (const video of videos) { video.removeAttribute("src"); video.load(); }
     }
@@ -350,10 +362,10 @@
   async function file(source, onProgress) {
     const url = typeof source === "string" ? source : URL.createObjectURL(source);
     try {
-      const { frames, closer, seconds, width, height, looks } = await read(url, onProgress), cuts = findCuts(frames, closer).map((i) => i / RATE);
+      const { frames, closer, seconds, width, height, looks, texts } = await read(url, onProgress), cuts = findCuts(frames, closer).map((i) => i / RATE);
       // focus: how soft the picture is (focus.js). null when the video is too small to judge.
       const focus = looks && globalThis.FOCUS.film(looks.map((l) => ({ ...l, moves: globalThis.FOCUS.moves(frames[l.i - 1], frames[l.i]) })), cuts);
-      return { seconds, cuts, width, height, motion: motion(frames), still: stills(frames, seconds), focus };
+      return { seconds, cuts, width, height, motion: motion(frames), still: stills(frames, seconds), focus, safe: texts && globalThis.SAFE.film(texts, cuts, seconds) }; // safe: where captions sit. null when the video is not 9:16.
     } finally {
       if (url !== source) URL.revokeObjectURL(url);
     }
