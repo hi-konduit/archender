@@ -227,3 +227,13 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .next details > div { margin-top:12px; display:grid; gap:6px }
 .jumps { display:flex; flex-wrap:wrap; align-items:center; gap:6px } .jump { padding:8px 12px; font-size:14px; min-height:36px; font-variant-numeric:tabular-nums }
 @media (max-width:680px) { .fixes li { padding:52px 14px 14px } }
+
+/* Viewer retention */
+:root { --viewers:#8a5fc0; --drop:#b71422; --drop-fill:rgba(200,30,45,.16) } [data-theme=dark] { --viewers:#a884da; --drop:#ff8d86; --drop-fill:rgba(255,110,100,.24) }
+.curve.audience { overflow:visible } .audience .area { fill:var(--viewers); opacity:.28 } .audience .line { fill:none; stroke:var(--viewers); stroke-width:3; vector-effect:non-scaling-stroke } .audience .assumed { stroke-dasharray:4 5 }
+.dropshade { position:absolute; z-index:1; top:20px; bottom:0; min-width:4px; background:var(--drop-fill); border-inline:1px dashed var(--drop); pointer-events:none }
+.flagspan.drop { background:none; border-top-color:var(--drop) } .flagspan.drop:hover, .flagspan.drop.on { box-shadow:inset 0 0 0 2px var(--drop) } .flag[data-flag=drop] .flagtime { color:var(--drop) }
+.flags ol:has([data-flag=drop]) { max-height:none } .timeline-card { scroll-margin-top:90px }
+.fixes .dropmark { border-color:var(--drop); color:var(--drop) }
+.viewerform { scroll-margin-top:90px } .viewerform form { display:grid; gap:8px; margin-top:14px } .viewerform summary { font-size:18px; font-weight:700 } .viewerform summary + p { margin-top:10px } .viewerform label { font-weight:600; cursor:pointer } .viewerform .note { margin:0 } .viewerform form + .note { margin-top:14px } .viewerform .note:empty { display:none } .viewerform .acts { margin-top:8px }
+.viewerform textarea { width:100%; padding:13px 18px; font:inherit; color:inherit; border:1.5px solid var(--edge); border-radius:18px; background:var(--field); resize:vertical } #retention-file:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }

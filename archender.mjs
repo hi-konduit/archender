@@ -93,6 +93,7 @@ const server = http.createServer(async (req, res) => {
 const port = Number(process.env.PORT ?? 4117);
 server.on("error", (e) => { console.error(e.code === "EADDRINUSE" ? `Port ${port} is busy. ArchEnder may already be open at http://localhost:${port}` : e.message); process.exit(1); });
 if (process.argv[2] === "mcp") await (await import("./mcp.mjs")).serve(); // for AI agents: no page, no port
+else if (process.argv[2] === "compare") process.exitCode = await (await import("./compare.mjs")).command(process.argv.slice(3)); // puts videos in order in the terminal
 else server.listen(port, "127.0.0.1", () => {
   const url = `http://localhost:${server.address().port}`;
   console.log(`ArchEnder is open at ${url}\nPress Ctrl+C to stop. That also forgets your key.`);

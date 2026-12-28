@@ -19,6 +19,13 @@
     "Everything under “not measured” is unknown, also where viewers leave. Say so, and do not guess it.",
     "Do not promise views, viewers or retention. A “choice” only makes the video faster.",
   ];
+  // The last rules are different when the person gave a retention graph.
+  const RULES_VIEWERS = [
+    ...RULES.slice(0, 5),
+    "The viewer drops come from the person's own retention data. They show when viewers leave, not why. Something right before a drop is a hint: say “right before”, never “because”.",
+    "Everything under “not measured” is unknown. Say so, and do not guess it.",
+    "Do not promise views, viewers or retention, also not that a step makes a drop smaller.",
+  ];
   const round1 = (n) => Math.round(n * 10) / 10;
   const sec = (n) => `${round1(n)} second${round1(n) === 1 ? "" : "s"}`;
   const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -102,6 +109,32 @@
     return out;
   }
 
+  // Puts the viewer drops beside the steps. A step about something right before a drop comes first, the biggest drop on top.
+  // A drop that no step is about gets a step of its own.
+  function withDrops(steps, viewers) {
+    if (!viewers) return steps;
+    const V = globalThis.RETENTION, out = steps.map((s) => ({ ...s, drops: [] })), short = ({ from, to, before, after, lost }) => ({ from, to, before, after, lost });
+    for (const d of viewers.drops.filter((x) => !x.ending)) {
+      // The step has to be about the same moment: a gap at 0:07 says nothing about a drop at 0:30.
+      const about = (s, c) => s.gap === c.gap && (s.gap === "hook_pacing" || !s.moments.length || s.moments.some((m) => m.from < c.to + 0.05 && m.to > c.from - 0.05));
+      const linked = out.filter((s) => d.causes.some((c) => about(s, c)));
+      for (const s of linked) {
+        const c = d.causes.find((x) => about(s, x));
+        s.drops.push(short(d));
+        s.fact += ` ${V.fall(d)} ${s.fact.includes(c.text) ? "The same is right before or during it." : `Right before or during it: ${c.text}`}`;
+      }
+      if (linked.length) continue;
+      const c = d.causes[0], shot = c && ["slow_first_cut", "long_shot"].includes(c.kind), from = Math.max(0, round1(d.from - 2));
+      // In the first shot the new picture has to come before the drop. In a long shot it goes where the shot gets long.
+      const near = shot ? round1(c.kind === "slow_first_cut" ? Math.max(SHORTEST, Math.min(OPENING, c.to / 2, d.from || OPENING)) : Math.min((c.from + c.to) / 2, Math.max(c.from + SHORTEST, d.from))) : null;
+      out.push({ gap: shot ? c.gap : "drop", kind: "problem", title: `Look at the drop at ${clock(d.from)}`, fact: V.explain(d),
+        action: shot ? `Watch from ${clock(from)} to ${clock(d.to)}. Then try a new picture near ${clock(near)}: a cut, a closer view or new text on the screen.` : `Watch from ${clock(from)} to ${clock(d.to)}. Write down what is said and shown when people leave, and make that part shorter or clearer.`,
+        check: "You can say what happens on the screen at the drop. Only new viewers can show if it gets smaller.", moments: [span(d)], ask_first: null, caution: null, score: null, drops: [short(d)] });
+    }
+    const most = (s) => Math.max(0, ...s.drops.map((d) => d.lost));
+    return out.map((s, i) => [s, i]).sort(([a, i], [b, j]) => most(b) - most(a) || i - j).map(([s]) => s);
+  }
+
   // What to look for, for each gap. value: the measured number of a library video, and first: 1 when the smallest comes first, -1 when the biggest does.
   // row: the same number in signals.js, for sound and movement. key and label: the same number in features() of measure.js, for cuts. most: what the kind of video with the best middle does.
   const signal = (v, key) => globalThis.SIGNALS.rows(v).find((r) => r.key === key);
@@ -139,7 +172,7 @@
   }
 
   function research(v, steps, genre, pack, library, signals) {
-    const gaps = [...new Set(steps.map((s) => s.gap))].filter((g) => g !== "sound").slice(0, 4); // a missing sound track needs an export, no study
+    const gaps = [...new Set(steps.map((s) => s.gap))].filter((g) => g !== "sound" && g !== "drop").slice(0, 4); // a missing sound track needs an export, no study
     if (!gaps.length) gaps.push("first_line");
     const kinds = Object.keys(E.GENRES).map((g) => ({ genre: g, hits: C.measured(g, library).filter(isHit) })).filter((k) => k.hits.length);
     const pool = genre ? kinds.find((k) => k.genre === genre)?.hits || [] : kinds.flatMap((k) => k.hits);
@@ -147,7 +180,7 @@
       const s = STUDY[gap], out = { gap, topic: WORDS[gap], look_for: s.look, numbers: "", videos: [], niche: null, from_pack: [], search: s.search, note: "" };
       if (gap === "first_line") {
         out.videos = pool.filter((v) => v.line).sort((a, b) => b.times_normal - a.times_normal).slice(0, 3).map((v) => card(v, s.shows(v)));
-        out.note = "Your numbers show no gap, so look at the idea and the words next.";
+        out.note = steps.some((s) => s.gap === "drop") ? "Nothing we measured fits the drop, so look at the idea and the words next." : "Your numbers show no gap, so look at the idea and the words next.";
         return out;
       }
       const value = s.row ? (v) => signal(v, s.row).value : s.value, format = s.row ? globalThis.SIGNALS.about(s.row).format : sec;
@@ -182,12 +215,13 @@
   }
 
   // What nobody can read from these numbers, with a way to find out. An agent must not fill these in by itself.
-  function unknowns(v, d, signals) {
+  function unknowns(v, d, signals, viewers) {
     const long = R.shots(v).find((s) => s.longest), flagged = (signals?.flags || []).filter((f) => f.kind !== "mute").map((f) => f.at);
     const times = [...new Set([round1(long.from), ...flagged, ...(v.cuts.length ? [v.cuts[0]] : [])])].sort((a, b) => a - b).slice(0, 6);
     return [
       ...(signals ? [] : [{ topic: "Sound and movement", how: "Only the cuts are known. Check the video file under Check mine in ArchEnder to measure these too.", times: [] }]),
-      { topic: "Where viewers leave", how: "This file does not know it. Open the retention graph in YouTube Studio after you post. Compare its drops with the times here.", times },
+      viewers ? { topic: "Why viewers leave", how: `Your retention numbers show when they leave, not why.${viewers.known_until < v.seconds - 1 ? ` After ${clock(viewers.known_until)} you gave no numbers.` : ""} Watch the seconds before each drop, and ask somebody who has not seen the video.`, times: viewers.drops.map((x) => x.from).sort((a, b) => a - b).slice(0, 6) }
+        : { topic: "Where viewers leave", how: "This file does not know it. Open the retention graph in YouTube Studio after you post. Compare its drops with the times here.", times },
       signals?.focus && signals.rows.some((r) => ["soft_back", "smear"].includes(r.key) && r.value !== null)
         ? { topic: "If the blur looks good", how: "The numbers only estimate how much blur there is. Pause on the busiest moment and look at it full size.", times: busiest(v) }
         : { topic: "Motion blur and depth of field", how: `${signals?.focus === null ? "This video is too small to judge it. " : signals?.focus ? "There is too little to judge in this video. " : ""}Pause on the busiest moment and look at it full size.`, times: busiest(v) },
@@ -196,11 +230,12 @@
     ];
   }
 
-  // video: { seconds, cuts, motion?, still?, sound? }. bench: a genre, a pack (see packs.js) or null.
+  // video: { seconds, cuts, motion?, still?, sound?, retention? }. retention: from RETENTION.parse. bench: a genre, a pack (see packs.js) or null.
   function plan(video, bench, library) {
     const pack = bench && typeof bench === "object" ? bench : null, genre = pack ? null : bench || null;
     const signals = globalThis.SIGNALS.report(video), d = genre || pack ? R.diagnose(video, bench, library) : null;
-    const steps = fixes(video, d, signals, bench, library).map((f, i) => ({ priority: i + 1, ...f }));
+    const viewers = video.retention ? globalThis.RETENTION.report(video, signals?.flags || [], video.retention) : null;
+    const steps = withDrops(fixes(video, d, signals, bench, library), viewers).map((f, i) => ({ priority: i + 1, ...f }));
     const keep = [
       ...(d ? ["hook", "pacing"].filter((k) => d[k].score >= FINE).map((k) => `${k === "hook" ? "The speed of your opening" : "How often you cut"}: ${d[k].score} out of 100, so it needs no more speed.`) : []),
       ...(signals?.sound?.hook && !signals.sound.quiet.length ? ["The sound has no dead air."] : []),
@@ -208,13 +243,15 @@
     ];
     const do_first = steps.length ? `${steps[0].title}. ${steps[0].action}` : null;
     const summary = steps.length ? `${count(steps.length, "thing")} to look at, the first one first.` : signals ? "We measured no problem to fix. The numbers can't judge the idea or the story." : "The cuts show no gap. The sound and the movement were not measured.";
-    return { rules: RULES, summary, do_first, fixes: steps, keep, estimates: estimates(signals, library), research: research(video, steps, genre, pack, library, signals), not_measured: unknowns(video, d, signals), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
+    const sharp = viewers && (viewers.drops.length ? `Your viewers drop sharply ${viewers.drops.length === 1 ? "once" : `${viewers.drops.length + viewers.more_drops} times`}. ` : "Your retention numbers show no sharp drop. ");
+    return { rules: viewers ? RULES_VIEWERS : RULES, summary: `${sharp || ""}${summary}`, do_first, fixes: steps, keep, estimates: estimates(signals, library), ...(viewers && { retention: { ...viewers, drops: viewers.drops.map((x) => ({ ...x, text: globalThis.RETENTION.explain(x) })) } }), research: research(video, steps, genre, pack, library, signals), not_measured: unknowns(video, d, signals, viewers), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
   }
 
   // The plan as Markdown lines. text: makes words from people and titles safe (export.js).
   // Agents read this file worse than JSON when a time, a score or a name was hidden in a sentence. So every fact has its own line, with the same labels in every step, also when the answer is "none".
   const GENRE = { story: "Story", business: "Small business", explainer: "Explainer" };
   const when = (moments) => (!moments.length ? "none" : moments.map((m) => (m.to > m.from ? `${round1(m.from)} s to ${round1(m.to)} s` : `${round1(m.from)} s`)).join("; "));
+  const fell = (d) => `${round1(d.from)} s to ${round1(d.to)} s, from ${d.before}% to ${d.after}%`;
   function lines(p, text = String) {
     if (!p) return [];
     const n = p.fixes.length, field = (name, value) => `- ${name}: ${value}`;
@@ -223,8 +260,16 @@
     if (!n) out.push("Nothing was measured to fix, so there is no first step, no time and no score here.", "");
     for (const f of p.fixes) out.push(`#### Step ${f.priority} of ${n}: ${text(f.title)}`, "",
       field("Kind", f.kind === "problem" ? "measured problem" : "your choice"), field("Start times", f.moments.length ? f.moments.map((m) => `${round1(m.from)} s`).join(", ") : "none"),
-      ...(f.moments.some((m) => m.to > m.from) ? [field("From and to", when(f.moments))] : []), field("Measured", text(f.fact)), field("Ask the person first", f.ask_first ? text(f.ask_first) : "nothing"), field("Do", text(f.action)),
+      ...(f.moments.some((m) => m.to > m.from) ? [field("From and to", when(f.moments))] : []), field("Measured", text(f.fact)), ...(f.drops ? [field("Viewer drop", f.drops.length ? f.drops.map(fell).join("; ") : "none near this")] : []), field("Ask the person first", f.ask_first ? text(f.ask_first) : "nothing"), field("Do", text(f.action)),
       ...(f.caution ? [field("Keep in mind", text(f.caution))] : []), field("Check after", text(f.check)), field("Score after this step", f.score ? `${f.score.name} score ${f.score.after} (now ${f.score.now})` : "none, this step changes no score"), "");
+    if (p.retention) {
+      const r = p.retention;
+      out.push(`### Viewer drops: ${r.drops.length}, the biggest first`, "", ...(r.drops.length ? [] : ["The retention numbers show no sharp drop.", ""]));
+      r.drops.forEach((d, i) => out.push(`#### Drop ${i + 1} of ${r.drops.length}: ${fell(d)}`, "", field("Points lost", d.lost), field("Right before or during it", d.causes.length ? text(d.causes.map((c) => c.text).join(" ")) : "nothing that we measured"),
+        ...(d.causes.length ? [field("Other moments that would match too", `${d.by_chance}% of the video, so this is a hint and no proof`)] : []), ...(d.wide ? [field("Exact time", "unknown, somewhere between these two times")] : []), ...(d.ending ? [field("Note", "this is the end of the video, where people leave anyway")] : []), ""));
+      if (r.more_drops) out.push(`${count(r.more_drops, "smaller drop")} not listed.`, "");
+      out.push(...(r.assumed_start ? ["The numbers started later than 0:00, so we took 100% as the start."] : []), text(r.about), "");
+    }
     if (p.keep.length) out.push("### Keep", "", ...p.keep.map((t) => `- ${text(t)}`), "");
     if (p.estimates?.length) out.push("### Estimates", "", ...p.estimates.map((e) => field(text(e.topic), text(e.text))), "");
     out.push(`### Research list: ${count(p.research.length, "topic")}`, "");

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "next", "export", "ai"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "retention", "next", "export", "ai"]) await import(`../site/${f}.js`);
 const { NEXT, REPORT, EXPORT, AI, CHECK, SIGNALS, LIBRARY: L } = globalThis;
 
 const GOOD = { lufs: -14, energy: [], quiet: [], hook: { start: 0, rise: 12, at: 0.5, against: 1, flat: "" } };
@@ -152,7 +152,7 @@ test("MCP: an agent gets the same plan as the page", async () => {
     const of = (id) => got.find((m) => m.id === id);
     assert.equal(got.length, 13, "no answer to a notification");
     assert.equal(of(0).result.protocolVersion, "2025-06-18");
-    assert.deepEqual(of(1).result.tools.map((t) => t.name), ["what_next", "ask_library"]);
+    assert.deepEqual(of(1).result.tools.map((t) => t.name), ["what_next", "compare_videos", "ask_library"]);
     assert.deepEqual(of(2).result.structuredContent, next);
     assert.deepEqual(JSON.parse(of(2).result.content[0].text), next);
     assert.equal(of(3).result.structuredContent.summary, "From the pack.");

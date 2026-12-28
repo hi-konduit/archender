@@ -1,19 +1,25 @@
 // ArchEnder for AI agents: an MCP server over stdin and stdout. Start it with "archender mcp".
-// It gives the same plan as the page, from the same code. It reads numbers only: no video, no internet, no key.
-import { readFile, stat } from "node:fs/promises";
+// It gives the same plan as the page, from the same code. No internet and no key. A video file is measured on this computer, in a hidden browser (films.mjs).
 import { createInterface } from "node:readline";
-for (const name of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
-const { LIBRARY: L, ENGINE: E, NEXT, PACKS } = globalThis;
-const KINDS = Object.keys(E.GENRES), VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"], BIGGEST = 5_000_000; // bytes in a saved report
+import { open } from "./films.mjs";
+import { compare, KINDS, markdown } from "./compare.mjs";
+const { LIBRARY: L, ENGINE: E, NEXT, PACKS, RETENTION } = globalThis;
+const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const TOOLS = [
   { name: "what_next", title: "What to research and fix next",
-    description: "Gives an ordered list of edits for one short video, the videos to study next, and what the numbers cannot tell. Give `file` (a report saved with \"Save as JSON\" in ArchEnder: it also has sound and movement), or give `seconds` and `cuts`. Do the fixes in order. Ask the person every `ask_first`. Never present `not_measured` topics as known, and never promise views. The answer has `rules`: follow them.",
+    description: "Gives an ordered list of edits for one short video, the videos to study next, and what the numbers cannot tell. Give `file` (a video on this computer, or a report saved with \"Save as JSON\" in ArchEnder), or give `seconds` and `cuts`. If the video is already posted, also give `retention`: the plan then starts with what happens right before viewers leave. Do the fixes in order. Ask the person every `ask_first`. Never present `not_measured` topics as known, and never promise views. The answer has `rules`: follow them.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
-      file: { type: "string", description: "Path of a JSON report saved by ArchEnder." },
+      file: { type: "string", description: "Path of a video file, or of a JSON report saved by ArchEnder. A sharp video can take a minute or more the first time." },
       seconds: { type: "number", description: "Length of the video, up to 180 seconds." },
       cuts: { type: "array", items: { type: "number" }, description: "The time of every cut in seconds, in order, without 0." },
-      kind: { type: "string", enum: KINDS, description: "The kind of Short to compare with. Leave it out for no comparison." } } } },
+      kind: { type: "string", enum: KINDS, description: "The kind of Short to compare with. Leave it out for no comparison." },
+      retention: { type: ["string", "array", "object"], description: "How many viewers are still watching, from the person's own YouTube Studio or Instagram graph. Text such as \"0:03 68%, 0:12 42%\", the text of a CSV file with a header, or JSON such as [[3, 68], [12, 42]]. Never make these numbers up." } } } },
+  { name: "compare_videos", title: "Put 2 to 5 videos in order",
+    description: "Measures 2 to 5 videos on this computer and puts them in order: hook and pacing scores, loudness, opening sound jump, dead air, movement, blur estimates, the first fix for each, and which one has the strongest measured opener and pacing. The scores are about speed, not quality, and predict no views: say so. New sharp videos can take minutes. If your client stops waiting, call it again: finished measurements are kept.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["files"], properties: {
+      files: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 5, description: "Paths of videos, or of JSON reports saved by ArchEnder." },
+      kind: { type: "string", enum: KINDS, description: "The kind of real Shorts to score against. Leave it out to compare the videos only with each other." } } } },
   { name: "ask_library", title: "Ask the 60 measured Shorts",
     description: "Answers a question about how Shorts open, get edited, sound and end. \"proven\" lines are counted from the videos. \"guess\" lines are guesses: say so when you repeat them.",
     inputSchema: { type: "object", additionalProperties: false, required: ["question"], properties: { question: { type: "string", maxLength: 500 } } } },
@@ -21,32 +27,28 @@ const TOOLS = [
 
 const video = (id) => { const v = L.videos.find((x) => x.id === id); return { id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${id}` }; };
 
-async function report(path) {
-  let r;
-  try {
-    if ((await stat(path)).size > BIGGEST) throw new Error("too big");
-    r = JSON.parse(await readFile(path, "utf8"));
-  } catch { throw new Error("I can't read that file. Give the path of a report saved with “Save as JSON”."); }
-  if (r?.app !== "ArchEnder" || r.kind !== "check") throw new Error("That is not an ArchEnder report of one video. Use “Save as JSON” under Check mine.");
-  return r;
-}
-
-async function whatNext({ file, seconds, cuts, kind }) {
+async function whatNext({ file, seconds, cuts, kind, retention }, progress) {
   if (kind !== undefined && !KINDS.includes(kind)) throw new Error(`kind must be one of: ${KINDS.join(", ")}.`);
-  let raw = { name: "Video", seconds, cuts }, bench = kind ?? null;
+  let video, bench = kind ?? null, viewers = null;
   if (file !== undefined) {
-    const r = await report(String(file)), s = r.signals;
-    if (r.pack && !kind) { // the pack is not in the report, so its plan can't be made again
+    const [found] = await open([String(file)], progress), r = found.report;
+    if (found.error) throw new Error(found.error);
+    video = found.video;
+    if (r?.pack && !kind) { // the pack is not in the report, so its plan can't be made again
+      if (retention !== undefined) throw new Error("This report was compared with a reference pack, which is not in the file. Give a kind too, or add the retention numbers in ArchEnder under Check mine.");
       if (!r.next) throw new Error("This report was made with a reference pack by an older ArchEnder. Check the video again and save a new report.");
       return r.next;
     }
-    bench = kind ?? r.genre ?? null;
-    raw = { name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, focus: s.focus, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }) };
-  } else if (seconds === undefined || cuts === undefined) throw new Error("Give a file, or give seconds and cuts.");
-  let checked;
-  try { checked = PACKS.video(raw); } catch { throw new Error(file === undefined ? "seconds must be up to 180, and cuts must be times in order inside the video." : "This report is damaged."); }
-  if (bench && !KINDS.includes(bench)) throw new Error("This report is damaged.");
-  return NEXT.plan({ ...checked, cuts: checked.cuts.filter((t) => t > 0 && t < checked.seconds) }, bench, L);
+    bench = kind ?? r?.genre ?? null;
+    if (bench && !KINDS.includes(bench)) throw new Error("This report is damaged.");
+    if (r?.retention && retention === undefined) try { viewers = RETENTION.parse(r.retention.points, video.seconds); viewers.assumed_start = r.retention.assumed_start === true; } catch { throw new Error("This report is damaged."); }
+  } else {
+    if (seconds === undefined || cuts === undefined) throw new Error("Give a file, or give seconds and cuts.");
+    try { video = PACKS.video({ name: "Video", seconds, cuts }); } catch { throw new Error("seconds must be up to 180, and cuts must be times in order inside the video."); }
+    video.cuts = video.cuts.filter((t) => t > 0 && t < video.seconds);
+  }
+  if (retention !== undefined) viewers = RETENTION.parse(retention, video.seconds);
+  return NEXT.plan({ ...video, ...(viewers && { retention: viewers }) }, bench, L);
 }
 
 function askLibrary({ question }) {
@@ -56,18 +58,25 @@ function askLibrary({ question }) {
   return { kind: a.kind, text: a.text || "", claims: a.claims.map(({ mark, text }) => ({ mark, text })), notes: [a.scopeNote, a.luckNote].filter(Boolean), videos: (a.videos || []).map(video) };
 }
 
-async function call({ name, arguments: args }) {
-  const run = { what_next: whatNext, ask_library: askLibrary }[name];
+async function call({ name, arguments: args, _meta }) {
+  const run = { what_next: whatNext, ask_library: askLibrary, compare_videos: ({ files, kind }, progress) => compare(files, kind ?? null, progress) }[name];
   if (!run) throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32602 });
   try {
-    const out = await run(args && typeof args === "object" ? args : {});
-    return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: out };
+    const token = _meta?.progressToken, parts = []; // for clients that show progress, or wait longer when they see some
+    const progress = token === undefined ? () => {} : (i, part) => {
+      const before = parts.reduce((a, b) => a + (b || 0), 0);
+      parts[i] = Math.max(parts[i] || 0, part);
+      const now = parts.reduce((a, b) => a + (b || 0), 0);
+      if (now > before) write({ method: "notifications/progress", params: { progressToken: token, progress: now, total: Array.isArray(args?.files) ? args.files.length : 1 } });
+    };
+    const out = await run(args && typeof args === "object" ? args : {}, progress);
+    return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }, ...(name === "compare_videos" ? [{ type: "text", text: markdown(out) }] : [])], structuredContent: out };
   } catch (e) { return { isError: true, content: [{ type: "text", text: e.message }] }; }
 }
 
 async function answer({ method, params = {} }) {
-  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.0.0" },
-    instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, measure the new version, and call it again. It counts speed, sound and movement. It cannot judge the idea, and it never predicts views." };
+  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.1.0" },
+    instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call it again with the new version. Use compare_videos to choose between videos. It counts speed, sound and movement. It cannot judge the idea, and it never predicts views." };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };
   if (method === "tools/call") return call(params);
@@ -76,13 +85,15 @@ async function answer({ method, params = {} }) {
 
 const write = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 export async function serve() {
+  const busy = new Set(); // a long measurement must not block the next question
   for await (const line of createInterface({ input: process.stdin })) {
     if (!line.trim()) continue;
     let ask;
     try { ask = JSON.parse(line); } catch { write({ id: null, error: { code: -32700, message: "Parse error" } }); continue; }
     if (!ask || typeof ask !== "object" || typeof ask.method !== "string") { if (ask?.id !== undefined && !("result" in ask) && !("error" in ask)) write({ id: ask.id, error: { code: -32600, message: "Invalid request" } }); continue; }
     if (ask.id === undefined) continue; // a notification gets no answer
-    try { write({ id: ask.id, result: await answer(ask) }); }
-    catch (e) { write({ id: ask.id, error: { code: e.code || -32603, message: e.message } }); }
+    const work = answer(ask).then((result) => write({ id: ask.id, result }), (e) => write({ id: ask.id, error: { code: e.code || -32603, message: e.message } })).finally(() => busy.delete(work));
+    busy.add(work);
   }
+  await Promise.all(busy);
 }

@@ -178,7 +178,7 @@
     $("check").replaceChildren(el("h1", { className: "small" }, "Check mine"), el("p", { className: "lead" }, "See how the edit of your Short compares with real ones, or with creators you admire."), globalThis.VERSUS?.switchLinks("check"), form, result, paste);
   }
 
-  function paintCheck(box, mine, video, file, preview) {
+  function paintCheck(box, mine, video, file, preview, ideas = el("div", {})) {
     const signals = SIGNALS.report(video, mine.pack?.videos);
     const shown = mine.pack ? mine.pack.videos.map(PACKPAGE.asRow) : mine.examples.map(same), longest = Math.max(mine.seconds, ...shown.map((v) => v.length)), cuts = mine.cuts.length;
     const yours = el("div", { className: "card row mine" }, el("video", { src: `${preview}#t=0.1`, muted: true, playsInline: true, preload: "metadata", "aria-hidden": "true" }),
@@ -186,16 +186,19 @@
         el("span", { className: "top" }, el("span", { className: "title" }, file.name), el("span", { className: "pill" }, "Your video")),
         el("span", { className: "meta" }, `${mine.genre ? `${KIND[mine.genre]} · ` : ""}${cuts} cut${cuts === 1 ? "" : "s"}`),
         strip({ type: "mine", changes: mine.cuts, length: mine.seconds }, longest), scale(mine.now && cuts ? `New shot every ${mine.now.gap} s` : "", `${clock(mine.seconds)} long`)));
-    const ideas = el("div", {});
     const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.pack || mine.genre, L);
     const next = globalThis.NEXT.plan({ ...video, seconds: mine.seconds, cuts: mine.cuts }, mine.missing ? null : mine.pack || mine.genre, L);
     const today = new Date(), pad = (n) => String(n).padStart(2, "0");
-    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, line: mine.line,
+    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, ...(video.retention && { retention: video.retention }), line: mine.line,
       made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, next, claims: mine.claims, notes: mine.notes, examples: mine.examples };
     box.replaceChildren(el("h2", { className: "over" }, mine.pack ? `Your edit next to “${mine.pack.name}”` : shown.length ? "Your edit next to real Shorts" : "Your edit"),
       el("p", { className: "note over" }, `Each line is a cut.${shown.length ? " All strips use the same time scale." : ""}`),
       el("div", { className: "rows" }, yours, ...shown.map((v, i) => (v.id ? row(v, longest) : PACKPAGE.row(v, longest, i)))),
-      globalThis.PANEL.diagnosis(diagnosis, preview, video, signals),
+      globalThis.PANEL.diagnosis(diagnosis, preview, video, signals, next.retention),
+      globalThis.PANEL.retention(mine.seconds, video.retention || null, (retention) => {
+        paintCheck(box, mine, { ...video, retention: retention || undefined }, file, preview, ideas);
+        box.querySelector(retention ? ".timeline-card" : ".viewerform").scrollIntoView({ block: "start" });
+      }),
       globalThis.PANEL.next(next, box),
       el("div", { className: "card" }, el("h2", {}, "What the numbers say"), mine.missing ? el("p", {}, mine.text) : claims(mine.claims), ...mine.notes.map((t) => el("p", { className: "note" }, t))),
       el("div", { className: "card" }, el("h2", {}, "Keep this report"), el("p", {}, "The file is made on this computer. Nothing is uploaded."), globalThis.PANEL.exports(report)),

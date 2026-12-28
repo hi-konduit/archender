@@ -1,11 +1,11 @@
 {
   "name": "archender",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Ask how popular YouTube Shorts are made. Get a short answer, with the videos behind it.",
   "license": "MIT",
   "type": "module",
   "bin": { "archender": "archender.mjs" },
-  "files": ["archender.mjs", "mcp.mjs", "site"],
+  "files": ["archender.mjs", "mcp.mjs", "compare.mjs", "films.mjs", "site"],
   "scripts": { "start": "node archender.mjs", "test": "node --test tests/*.mjs" },
   "engines": { "node": ">=20" }
 }

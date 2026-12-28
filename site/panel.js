@@ -33,13 +33,13 @@
   }
 
   // d: from report.js, or null without a comparison. video: { seconds, cuts }, only needed without d. signals: from signals.js.
-  function diagnosis(d, previewUrl, video = null, signals = null) {
+  function diagnosis(d, previewUrl, video = null, signals = null, viewers = null) {
     if (!d && !video) return null;
     const { el } = globalThis.UI, shown = d || { ...video, shots: globalThis.REPORT.shots(video) };
     return el("div", { className: "diagnosis" },
       d ? el("div", { className: "scores" }, score(el, "hook", d), score(el, "pacing", d)) : "",
       d?.meaning ? el("p", { className: "note meaning" }, d.meaning) : "",
-      globalThis.TIMELINE.draw(shown, signals, previewUrl),
+      globalThis.TIMELINE.draw(shown, signals, previewUrl, viewers),
       signals ? signalTable(el, signals, d?.pack) : "");
   }
 
@@ -60,7 +60,7 @@
     } }, "Copy this plan for an AI");
     return el("section", { className: "card next" }, el("h2", {}, "What to research & fix next"), el("p", {}, plan.summary),
       plan.fixes.length ? el("ol", { className: "fixes" }, ...plan.fixes.map((f) => el("li", { "data-gap": f.gap },
-        el("h3", {}, f.title), el("span", { className: `mark ${f.kind === "problem" ? "proven" : "guess"}` }, f.kind === "problem" ? "Measured" : "Your choice"),
+        el("h3", {}, f.title), el("span", { className: `mark ${f.kind === "problem" ? "proven" : "guess"}` }, f.kind === "problem" ? "Measured" : "Your choice"), f.drops?.length ? el("span", { className: "mark dropmark" }, `Viewers drop ${f.drops.map((x) => `${x.before}% to ${x.after}%`).join(", ")}`) : "",
         el("p", {}, f.fact), f.ask_first ? item("Ask yourself first", f.ask_first) : "", item("Do", f.action), f.caution ? el("p", { className: "note" }, f.caution) : "",
         item("Then check", f.check, f.score ? ` The ${f.score.name} score would go from ${f.score.now} to ${f.score.after}.` : ""), jumps(f.moments.map((m) => m.from))))) : "",
       plan.keep.length ? el("div", { className: "part" }, el("h3", {}, "Keep this"), el("ul", {}, ...plan.keep.map((t) => el("li", {}, t)))) : "",
@@ -72,6 +72,30 @@
         r.niche ? el("p", {}, r.niche.text) : "", el("p", { className: "note" }, `Search for: ${r.search}`)))),
       el("details", { className: "how" }, el("summary", {}, "What we can't measure"), ...plan.not_measured.map((n) => el("div", {}, item(n.topic, n.how), jumps(n.times)))),
       el("p", { className: "note" }, plan.loop), el("p", { className: "note" }, plan.about), el("div", { className: "acts" }, copy, say));
+  }
+
+  // The form for the retention numbers. now: what is in use, or null. use(data or null) draws the result again.
+  function retention(seconds, now, use) {
+    const { el } = globalThis.UI, say = el("p", { className: "note", role: "status" }), id = "retention-text", clock = globalThis.TIMELINE.clock;
+    const text = el("textarea", { id, rows: 3, spellcheck: false, placeholder: "0:03 68%, 0:12 42%", value: now?.typed_text || "" });
+    const read = () => {
+      try { const data = globalThis.RETENTION.parse(text.value, seconds); use({ ...data, typed_text: text.value }); } catch (e) { say.textContent = e.message; }
+    };
+    const pick = el("input", { type: "file", id: "retention-file", accept: ".csv,.json,.txt,.tsv,text/csv,application/json,text/plain", className: "hidden", onchange: async () => {
+      const file = pick.files[0];
+      pick.value = "";
+      if (!file) return;
+      if (file.size > 1_000_000) { say.textContent = "This file is too big for one retention graph."; return; }
+      text.value = await file.text();
+      read();
+    } });
+    return el("details", { className: "card viewerform", open: Boolean(now) }, el("summary", {}, "Add your viewer retention"),
+      el("p", {}, "Already posted this video? Add how many viewers are still watching, and see what happens in the video right before they leave."),
+      el("form", { onsubmit: (e) => { e.preventDefault(); read(); } }, el("label", { htmlFor: id }, "Times and percentages"), text,
+        el("p", { className: "note" }, "From YouTube Studio or the retention graph in Instagram. Type a few points, or choose a CSV or JSON file. It stays on this computer."),
+        el("div", { className: "acts" }, el("button", { className: "go" }, now ? "Update the drops" : "Show the drops"), pick, el("label", { className: "plain", htmlFor: "retention-file" }, "Choose a file"),
+          now ? el("button", { className: "plain", type: "button", "data-act": "forget", onclick: () => use(null) }, "Take it out") : ""), say),
+      now ? el("p", { className: "note", "data-part": "read" }, `Using ${now.points.length - (now.assumed_start ? 1 : 0)} points, from ${clock(now.points[now.assumed_start ? 1 : 0].at)} to ${clock(now.points.at(-1).at)}.${now.assumed_start ? " They start later than 0:00, so we took 100% as the start (the dashed line)." : ""} ${globalThis.RETENTION.ABOUT}`) : "");
   }
 
   // Save buttons: the file is built here from the report and downloaded on this computer only.
@@ -99,5 +123,5 @@
       say);
   }
 
-  globalThis.PANEL = { diagnosis, next, exports };
+  globalThis.PANEL = { diagnosis, next, retention, exports };
 })();
