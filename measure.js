@@ -272,6 +272,23 @@
     return out;
   }
 
+  // A file the browser can't play is told apart from a file that is broken, because a fresh copy only helps the first one.
+  const CANT = "The browser can't decode this video. Make a fresh copy with ffmpeg and use that one:", STUCK = "The browser got stuck on this video. Try again, or make a fresh copy with ffmpeg and use that one:";
+  const BROKEN = "I can't read this file. It is not a video, or it is damaged or not complete. Try an MP4 file.";
+  // The command for a file name or path. A name that a terminal could read as something else is left out of it.
+  function command(name = "") {
+    const plain = /^(?:[A-Za-z]:[\\/])?[\p{L}\p{N}_./~\\][\p{L}\p{M}\p{N} _.,()+@/~\\-]*$/u.test(name), copy = plain ? `${name.replace(/\.[^./\\]*$/, "")}-fixed.mp4` : "out.mp4";
+    const quote = (s) => (/^[\w./-]+$/.test(s) ? s : `"${s}"`);
+    return `ffmpeg -i ${quote(plain ? name : "in.mp4")} -c:v libx264 -pix_fmt yuv420p -c:a aac ${quote(copy)}`;
+  }
+  // The error to show. fix: the command, only when a fresh copy can help. why: the words before it.
+  function problem(why, name) { const fix = why === BROKEN ? null : command(name); return Object.assign(new Error(fix ? `${why} ${fix}` : why), { why, fix }); }
+  // Files that are real videos of a kind Chromium does not open: AVI, WMV, FLV and MPEG. head: the first bytes.
+  const VIDEO = [[0x52, 0x49, 0x46, 0x46], [0x30, 0x26, 0xb2, 0x75], [0x46, 0x4c, 0x56, 0x01], [0, 0, 1, 0xba], [0x47, 0x40]];
+  const isOther = (head) => VIDEO.some((mark) => mark.every((b, i) => head[i] === b));
+  // error: the MediaError of the video element, or null when it never answered.
+  const reason = (error) => (!error ? STUCK : error.code === 4 && /COULD_NOT_OPEN/.test(error.message) ? BROKEN : CANT);
+
   const wait = (video, event, start) => new Promise((resolve, reject) => {
     const done = (result, value) => {
       clearTimeout(timer);
@@ -280,8 +297,9 @@
       result(value);
     };
     const good = () => done(resolve);
-    const bad = () => done(reject, new Error("I can't read this video. Try an MP4 file."));
+    const bad = () => done(reject, problem(reason(video.error)));
     const timer = setTimeout(bad, 20000);
+    if (video.error && event === "seeked") return bad(); // it broke between two jumps: no new event comes
     video.addEventListener(event, good);
     video.addEventListener("error", bad);
     start();
@@ -293,7 +311,7 @@
     video.playsInline = true;
     video.preload = "auto";
     await wait(video, "loadeddata", () => { video.src = url; video.load(); });
-    if (!video.videoWidth) throw new Error("I can't read the picture in this video. Try an MP4 file.");
+    if (!video.videoWidth) throw problem(CANT); // only the sound can be played
     // Some recordings do not say how long they are until you jump to the end.
     if (video.duration === Infinity) await wait(video, "seeked", () => { video.currentTime = 1e7; });
     return video;
@@ -366,6 +384,10 @@
       // focus: how soft the picture is (focus.js). null when the video is too small to judge.
       const focus = looks && globalThis.FOCUS.film(looks.map((l) => ({ ...l, moves: globalThis.FOCUS.moves(frames[l.i - 1], frames[l.i]) })), cuts);
       return { seconds, cuts, width, height, motion: motion(frames), still: stills(frames, seconds), focus, safe: texts && globalThis.SAFE.film(texts, cuts, seconds) }; // safe: where captions sit. null when the video is not 9:16.
+    } catch (e) {
+      if (!e.why) throw e;
+      const head = e.why === BROKEN && source.slice ? new Uint8Array(await source.slice(0, 4).arrayBuffer().catch(() => new ArrayBuffer(0))) : [];
+      throw problem(isOther(head) ? CANT : e.why, source.name);
     } finally {
       if (url !== source) URL.revokeObjectURL(url);
     }
@@ -383,5 +405,5 @@
     };
   }
 
-  globalThis.MEASURE = { file, read, findCuts, features, changed, motion, stills, WIDE, TALL };
+  globalThis.MEASURE = { file, problem, command, read, findCuts, features, changed, motion, stills, WIDE, TALL };
 })();

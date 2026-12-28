@@ -120,7 +120,7 @@
         paint(result, { a: fromA, b: fromB, typeB, labelB }, useKind);
         say.textContent = "Done. The comparison is below.";
         if (location.hash === "#versus") result.scrollIntoView({ block: "start" });
-      } catch (err) { say.textContent = err.message; }
+      } catch (err) { globalThis.UI.complain(say, err); }
       work(false); bar.hidden = true;
     };
     form.append(UI.el("h2", {}, "Your video"), dropA.drop, UI.el("h2", {}, "Compare with"), sources, libBox, fileBox, packBox, go, bar, say);

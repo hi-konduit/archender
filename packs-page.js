@@ -112,7 +112,7 @@
         say.textContent = P.kept() ? `“${pack.name}” is saved in this browser.` : `“${pack.name}” is ready, but this browser won't keep it. Save it as a file before you close the page.`;
         const made = box.querySelector(`[data-pack="${pack.id}"]`);
         if (made) { made.open = true; if (!box.hidden) made.scrollIntoView({ block: "center" }); }
-      } catch (err) { say.textContent = `${now ? `${now}: ` : ""}${err.message}`; }
+      } catch (err) { UI.complain(say, err, now ? `${now}: ` : ""); }
       busy = go.disabled = input.disabled = name.disabled = false; bar.hidden = true; list();
     } },
     UI.el("h2", {}, "Make a pack"),
