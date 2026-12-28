@@ -156,7 +156,7 @@
     }
     const d = diagnosis(r.diagnosis);
     return { app: "ArchEnder", format: 1, kind: "check", made, name: r.name ?? null, seconds: r.seconds ?? null, cuts: numbers(r.cuts), genre: r.genre ?? null, ...(r.pack && { pack: r.pack }), line: r.line ?? null,
-      ...(r.signals && { signals: signals(r.signals) }), diagnosis: d, meaning: d?.meaning ?? null, ...(r.next && { next: structuredClone(r.next) }), claims: (r.claims || []).map((c) => ({ mark: c.mark, text: c.text })), notes: (r.notes || []).filter(Boolean), examples: examples(r.examples) };
+      ...(r.signals && { signals: signals(r.signals) }), diagnosis: d, meaning: d?.meaning ?? null, ...(r.retention && { retention: { points: r.retention.points.map(({ at, percent }) => ({ at, percent })), assumed_start: Boolean(r.retention.assumed_start) } }), ...(r.next && { next: structuredClone(r.next) }), claims: (r.claims || []).map((c) => ({ mark: c.mark, text: c.text })), notes: (r.notes || []).filter(Boolean), examples: examples(r.examples) };
   }
   const json = (r) => `${JSON.stringify(report(r), null, 2)}\n`;
 

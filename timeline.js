@@ -38,8 +38,21 @@
     return svg;
   }
 
+  // The viewers as a filled line. The top of the lane is 100%, or the highest number when loops push it over 100%.
+  function audience({ points, assumed_start }, longest) {
+    const svg = document.createElementNS(NS, "svg"), top = Math.max(100, ...points.map((p) => p.percent)), xy = (p) => `${round1(p.at * 10)} ${round1(100 - p.percent / top * 100)}`, wide = Math.max(1, Math.round(longest * 10));
+    for (const [k, v] of Object.entries({ class: "curve audience", viewBox: `0 0 ${wide} 100`, preserveAspectRatio: "none", role: "img", "aria-label": `Viewers still watching: ${points[0].percent}% at ${clock(points[0].at)}, ${points.at(-1).percent}% at ${clock(points.at(-1).at)}` })) svg.setAttribute(k, v);
+    const path = (cls, d) => { const p = document.createElementNS(NS, "path"); p.setAttribute("class", cls); p.setAttribute("d", d); svg.append(p); };
+    const known = assumed_start ? points.slice(1) : points;
+    path("area", `M${round1(points[0].at * 10)} 100L${points.map(xy).join("L")}V100Z`);
+    path("line", `M${known.map(xy).join("L")}`);
+    if (assumed_start) path("line assumed", `M${points.slice(0, 2).map(xy).join("L")}`); // the start at 100% is not from the person
+    return svg;
+  }
+
   // video: { seconds, cuts, longest } and signals from signals.js, or null when only the cuts are known.
-  function draw({ seconds: length, cuts = [], shots = [] }, signals, previewUrl) {
+  // viewers: the plan's retention part (next.js), or null: a lane with the viewers, and every sharp drop shaded in all lanes.
+  function draw({ seconds: length, cuts = [], shots = [] }, signals, previewUrl, viewers = null) {
     const { el } = globalThis.UI;
     const seconds = Math.max(Number.isFinite(length) && length > 0 ? length : 1, 0.001);
     const pct = (t) => Math.max(0, Math.min(100, (t / seconds) * 100));
@@ -131,7 +144,10 @@
 
     // Sound and movement, with the flagged stretches marked in their own lane.
     const lane = (name, node) => el("div", { className: "lane-box" }, el("span", { className: "lane-name" }, name), node);
-    const flags = signals?.flags || [], spans = [], items = [];
+    const fallen = (viewers?.drops || []).map((d) => ({ kind: "drop", at: d.from, to: d.to, title: `Viewers fall from ${d.before}% to ${d.after}%`, text: d.text })).sort((a, b) => a.at - b.at);
+    const flags = [...fallen, ...(signals?.flags || [])], spans = [], items = [];
+    const watching = el("div", { className: "lane viewers" });
+    if (viewers) watching.append(audience(viewers, seconds));
     const sound = el("div", { className: "lane" }), motion = el("div", { className: "lane" });
     if (signals?.sound) sound.append(curve("sound", signals.sound.energy, seconds)); else sound.append(el("span", { className: "lane-empty" }, "No sound found"));
     if (signals) motion.append(curve("motion", signals.motion, seconds));
@@ -148,14 +164,15 @@
     flags.forEach((f, i) => {
       const toggle = () => openFlag(i, true);
       const span = at(at(el("button", { className: `flagspan ${f.kind}`, type: "button", tabIndex: -1, "aria-hidden": "true", title: `${clock(f.at)} ${f.title}`, onclick: toggle }), "left", `${pct(f.at)}%`), "width", `${pct(f.to) - pct(f.at)}%`);
-      (f.kind === "still" ? motion : sound).append(span);
+      (f.kind === "drop" ? watching : f.kind === "still" ? motion : sound).append(span);
       spans.push(span);
-      const tip = el("div", { className: "flagtip", id: `flag-${i}-${Math.random().toString(36).slice(2)}`, hidden: true }, el("p", {}, f.text), el("p", {}, el("b", {}, "Try this: "), f.fix));
+      const tip = el("div", { className: "flagtip", id: `flag-${i}-${Math.random().toString(36).slice(2)}`, hidden: true }, el("p", {}, f.text), f.fix ? el("p", {}, el("b", {}, "Try this: "), f.fix) : "");
       const button = el("button", { type: "button", className: "flag", "data-flag": f.kind, "data-time": String(f.at), "aria-expanded": "false", "aria-controls": tip.id, onclick: toggle },
         el("span", { className: "flagtime" }, clock(f.at)), el("span", {}, f.title));
       items.push({ button, tip, node: el("li", {}, button, tip) });
     });
-    lanes.append(signals ? lane("Cuts", bar) : bar, ...(signals ? [lane("Sound", sound), lane("Movement", motion)] : []), playhead);
+    const shade = fallen.map((f) => at(at(el("span", { className: "dropshade", "aria-hidden": "true" }), "left", `${pct(f.at)}%`), "width", `${pct(f.to) - pct(f.at)}%`));
+    lanes.append(...shade, ...(viewers ? [lane("Viewers still watching", watching)] : []), signals || viewers ? lane("Cuts", bar) : bar, ...(signals ? [lane("Sound", sound), lane("Movement", motion)] : []), playhead);
 
     const ticks = el("div", { className: "ticks" });
     const drawTicks = () => {
@@ -183,10 +200,12 @@
     };
     drawTicks();
     if (globalThis.ResizeObserver) new ResizeObserver(fit).observe(lanes); else fit();
-    const found = !signals ? "" : el("div", { className: "flags" }, el("h3", {}, flags.length ? `${flags.length} moment${flags.length === 1 ? "" : "s"} to look at` : "Nothing flagged"),
-      flags.length ? el("ol", { tabIndex: -1 }, ...items.map((i) => i.node)) : el("p", { className: "note" }, "We found no dead air, no flat opening and no long still picture."));
+    const part = (title, list, none) => el("div", { className: "flags" }, el("h3", {}, title), list.length ? el("ol", { tabIndex: -1 }, ...list.map((i) => i.node)) : el("p", { className: "note" }, none));
+    const dropped = !viewers ? "" : part(fallen.length ? `${fallen.length} sharp viewer drop${fallen.length === 1 ? "" : "s"}` : "No sharp viewer drop", items.slice(0, fallen.length), "Your viewers leave slowly, without a moment that stands out.");
+    const n = flags.length - fallen.length;
+    const found = !signals ? "" : part(n ? `${n} moment${n === 1 ? "" : "s"} to look at` : "Nothing flagged", items.slice(fallen.length), "We found no dead air, no flat opening and no long still picture.");
     return el("section", { className: "card timeline-card" }, el("h2", {}, signals ? "Edit timeline" : "Cut timeline"),
-      el("div", { className: "cut-layout" }, video, el("div", { className: "timeline" }, head, lanes, ticks, status, found)));
+      el("div", { className: "cut-layout" }, video, el("div", { className: "timeline" }, head, lanes, ticks, status, dropped, found)));
   }
 
   globalThis.TIMELINE = { draw, curve, clock };
