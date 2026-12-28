@@ -32,11 +32,12 @@ async function stop(child, ms = 5000) {
   await Promise.race([gone, sleep(ms)]);
 }
 
-// Starts the program (on a free port) and a new Chromium. Returns { base, page(width, height), close() }.
-export async function start() {
+// Starts the program (on a free port) and a new Chromium. extra: more settings for the program, such as a stand-in AI. Returns { base, page(width, height), close() }.
+export async function start(extra = {}) {
   if (!CHROMIUM) throw new Error("No Chromium found. Set CHROMIUM to its path.");
   const env = { ...process.env, PORT: "0", NO_OPEN: "1" };
   delete env.HACKCLUB_AI_KEY; // the tests run without AI, like a person who has not connected one
+  Object.assign(env, extra);
   const app = spawn(process.execPath, [join(ROOT, "archender.mjs")], { env, stdio: ["ignore", "pipe", "pipe"] });
   const home = mkdtempSync(join(tmpdir(), "archender-ui-"));
   let browser = null, base = "", appOut = "";

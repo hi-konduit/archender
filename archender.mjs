@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 
 const SITE = join(fileURLToPath(new URL(".", import.meta.url)), "site");
 const API = process.env.HACKCLUB_AI_URL || "https://ai.hackclub.com/proxy/v1"; // the tests point this at a fake
-const MODEL = "google/gemini-helium";
+const MODEL = process.env.HACKCLUB_AI_MODEL || "google/gemini-helium"; // for another OpenAI-style service at HACKCLUB_AI_URL
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 const WHY = { 401: "Hack Club AI did not accept this key.", 402: "Your free AI for today is used up. It comes back at midnight UTC.", 403: "Hack Club AI refused this key.", 429: "Too many questions at once. Wait a minute and ask again." };
 const LIMIT = 300_000; // characters in one request

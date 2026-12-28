@@ -40,10 +40,22 @@ test("a key is checked, used, never shown, and forgotten", async () => {
   assert.deepEqual(await api("/api/key", "POST", { key: ` ${GOOD} ` }), [200, { ready: true }]);
   assert.deepEqual(await ask(), [200, { text: "hi" }]);
   assert.equal(seen.at(-1).auth, `Bearer ${GOOD}`);
+  assert.equal(JSON.parse(seen.at(-1).body).model, "google/gemini-helium");
   assert.ok(!JSON.stringify(await api("/api/key")).includes(GOOD) && !out.includes(GOOD));
   for (const [code, words] of [[402, /used up/], [429, /Wait a minute/], [500, /problem/]]) { status = code; const [s, d] = await ask(); assert.equal(s, code); assert.match(d.error, words); }
   await api("/api/key", "DELETE");
   assert.equal((await ask())[0], 401);
+});
+test("another AI service on this computer can be used with its own model", async () => {
+  const env = { ...process.env, PORT: "0", NO_OPEN: "1", HACKCLUB_AI_URL: `http://127.0.0.1:${fake.address().port}`, HACKCLUB_AI_KEY: GOOD, HACKCLUB_AI_MODEL: "my-model" };
+  const other = spawn(process.execPath, [fileURLToPath(new URL("../archender.mjs", import.meta.url))], { env });
+  try {
+    const at = await new Promise((r) => other.stdout.on("data", (d) => { const m = String(d).match(/http:\/\/localhost:\d+/); if (m) r(m[0]); }));
+    status = 200;
+    const r = await fetch(`${at}/api/ask`, { method: "POST", headers: { "x-archender": "1" }, body: JSON.stringify({ system: "s", question: "q" }) });
+    assert.deepEqual(await r.json(), { text: "hi" });
+    assert.equal(JSON.parse(seen.at(-1).body).model, "my-model");
+  } finally { other.kill(); }
 });
 test("pictures are checked before they go to Hack Club", async () => {
   const jpeg = `data:image/jpeg;base64,${Buffer.from([255, 216, 255, 224, 1, 2, 3, 4, 5]).toString("base64")}`;
