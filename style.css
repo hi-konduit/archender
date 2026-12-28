@@ -237,3 +237,22 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .fixes .dropmark { border-color:var(--drop); color:var(--drop) }
 .viewerform { scroll-margin-top:90px } .viewerform form { display:grid; gap:8px; margin-top:14px } .viewerform summary { font-size:18px; font-weight:700 } .viewerform summary + p { margin-top:10px } .viewerform label { font-weight:600; cursor:pointer } .viewerform .note { margin:0 } .viewerform form + .note { margin-top:14px } .viewerform .note:empty { display:none } .viewerform .acts { margin-top:8px }
 .viewerform textarea { width:100%; padding:13px 18px; font:inherit; color:inherit; border:1.5px solid var(--edge); border-radius:18px; background:var(--field); resize:vertical } #retention-file:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }
+
+/* What the app covers, over the player */
+:root { --zone:rgba(200,20,40,.5) }
+.player { display:grid; gap:10px; width:190px } .screen { position:relative; border-radius:18px; overflow:hidden } .cut-layout .screen video { width:100% }
+.zones { position:absolute; inset:0; pointer-events:none } .zones span { position:absolute }
+.zone { display:grid; place-items:center; background:var(--zone); color:#fff; font-size:11px; font-weight:700; line-height:1.15; text-align:center; text-shadow:0 1px 2px rgba(0,0,0,.8) }
+.zone:nth-child(3) { writing-mode:vertical-rl } .zone:nth-child(2) { align-items:end; padding-bottom:4px }
+.opening-line .score-parts { margin-bottom:14px }
+.adzone { background:repeating-linear-gradient(45deg,rgba(255,255,255,.34) 0 2px,transparent 2px 8px) }
+.textbox { border:2px solid #7dffb0; border-radius:4px; box-shadow:0 0 0 1px rgba(0,0,0,.6) } .textbox.bad { border-color:#fff; border-style:dashed; box-shadow:0 0 0 2px #b71422 }
+.zonepick { display:grid; grid-template-columns:1fr 1fr; gap:6px } .zonepick .note { grid-column:1/-1; margin:0 }
+.zonepick button { min-height:44px; padding:8px 6px; font:inherit; font-size:14px; font-weight:600; color:inherit; background:var(--field); border:1.5px solid var(--edge); border-radius:99px; cursor:pointer } .zonepick button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:var(--on-ink) }
+.zones-say { margin:0; font-size:13px } .zones-say:empty { display:none }
+@media (max-width:680px) { .player { width:100%; grid-template-columns:150px minmax(0,1fr); align-items:start } .zonepick { grid-template-columns:1fr } .zones-say { grid-column:1/-1 } }
+
+/* The opening line */
+.opening-line { scroll-margin-top:90px } .opening-line .quote { font-size:20px; font-weight:700; line-height:1.35; margin:0 0 14px; overflow-wrap:anywhere } .opening-line ul { display:grid; gap:8px; padding-left:20px } .opening-line li { overflow-wrap:anywhere }
+.saidform form { display:grid; gap:8px; margin-top:14px } .saidform label { font-weight:600; cursor:pointer } .saidform .note { margin:0 } .saidform .note:empty { display:none }
+.saidform textarea { width:100%; padding:13px 18px; font:inherit; color:inherit; border:1.5px solid var(--edge); border-radius:18px; background:var(--field); resize:vertical } #said-file:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }

@@ -50,6 +50,33 @@
     return svg;
   }
 
+  // What the app puts over your video, drawn on the player. text: the rows from safe.js, or [] when there are none. Gives the player, the buttons and show(time).
+  const ZONES = "archender-zones"; // the app you looked at last
+  function zones(video, text) {
+    const { el } = globalThis.UI, S = globalThis.SAFE, put = (node, z) => { for (const [k, v] of Object.entries({ left: z.left, top: z.top, width: z.right - z.left, height: z.bottom - z.top })) node.style[k] = `${v}%`; return node; };
+    const layer = el("div", { className: "zones", "aria-hidden": "true", hidden: true }), rows = el("div", {}), say = el("p", { className: "note zones-say", role: "status" }), found = S.check(text);
+    let app = null, now = 0;
+    const show = (time) => {
+      now = time;
+      rows.replaceChildren(...(app ? text.filter((t) => t.from <= time + 0.05 && t.to > time + 0.05).map((t) => put(el("span", { className: `textbox${S.covered(t, app) ? " bad" : ""}` }), t)) : []));
+    };
+    const pick = (id) => {
+      app = id;
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.zones === (id || "off"))));
+      layer.hidden = !id;
+      layer.replaceChildren(...(id ? [...S.APPS[id].zones.map((z) => put(el("span", { className: "zone" }, z.name), z)), ...S.APPS[id].ads.map((z) => put(el("span", { className: "adzone" }), z)), rows] : []));
+      const a = id && found?.apps[id];
+      say.textContent = !id ? "" : `${!text.length ? "We found no captions or titles in this video." : a.share ? `${a.name} would cover your text ${a.share}% of the time it is on the screen.` : `${a.name} would leave your text free.`} Red is our estimate for a normal post. The striped part is what the app also wants free in paid ads.`;
+      try { sessionStorage.setItem(ZONES, id || ""); } catch { /* it only has to be pressed again */ }
+      show(now);
+    };
+    const buttons = [["", "Off"], ["tiktok", "TikTok"], ["reels", "Reels"], ["shorts", "Shorts"]].map(([id, name]) => el("button", { type: "button", "data-zones": id || "off", "aria-pressed": "false", onclick: () => pick(id || null) }, name));
+    let last = "";
+    try { last = sessionStorage.getItem(ZONES) || ""; } catch { /* no storage */ }
+    pick(S.APPS[last] ? last : null);
+    return { show, node: el("div", { className: "player" }, el("div", { className: "screen" }, video, layer), el("div", { className: "zonepick", role: "group", "aria-label": "Show what the app covers" }, el("span", { className: "note" }, "App buttons"), ...buttons), say) };
+  }
+
   // video: { seconds, cuts, longest } and signals from signals.js, or null when only the cuts are known.
   // viewers: the plan's retention part (next.js), or null: a lane with the viewers, and every sharp drop shaded in all lanes.
   function draw({ seconds: length, cuts = [], shots = [] }, signals, previewUrl, viewers = null) {
@@ -57,6 +84,7 @@
     const seconds = Math.max(Number.isFinite(length) && length > 0 ? length : 1, 0.001);
     const pct = (t) => Math.max(0, Math.min(100, (t / seconds) * 100));
     const video = el("video", { controls: true, playsInline: true, preload: "metadata", src: previewUrl, "aria-label": "Preview of your video" });
+    const player = signals?.safe ? zones(video, signals.safe) : null; // only for a 9:16 video
     const head = el("div", { className: "timeline-head" }, el("span", { className: "opening-label" }, "Opening"));
     const lanes = el("div", { className: "lanes" }), bar = el("div", { className: "cutbar lane" }), shot = shots.find((s) => s.longest);
     const opening = () => at(el("span", { className: "opening" }), "width", `${pct(OPENING)}%`); // the first 3 seconds, shaded in every lane
@@ -71,7 +99,7 @@
 
     // The playhead is a slider: drag it, or move it with the arrow keys.
     const playhead = el("span", { className: "playhead", role: "slider", tabIndex: 0, "aria-label": "Position in the video", "aria-valuemin": 0, "aria-valuemax": round1(seconds) });
-    const place = (time) => { playhead.style.left = `${pct(time)}%`; playhead.setAttribute("aria-valuenow", round1(time)); playhead.setAttribute("aria-valuetext", clock(time)); };
+    const place = (time) => { playhead.style.left = `${pct(time)}%`; playhead.setAttribute("aria-valuenow", round1(time)); playhead.setAttribute("aria-valuetext", clock(time)); player?.show(time); };
     place(0);
     let wanted = null; // a time asked for before the player knows the video
     const seek = (time) => {
@@ -164,7 +192,7 @@
     flags.forEach((f, i) => {
       const toggle = () => openFlag(i, true);
       const span = at(at(el("button", { className: `flagspan ${f.kind}`, type: "button", tabIndex: -1, "aria-hidden": "true", title: `${clock(f.at)} ${f.title}`, onclick: toggle }), "left", `${pct(f.at)}%`), "width", `${pct(f.to) - pct(f.at)}%`);
-      (f.kind === "drop" ? watching : f.kind === "still" ? motion : sound).append(span);
+      (f.kind === "drop" ? watching : ["still", "covered"].includes(f.kind) ? motion : sound).append(span);
       spans.push(span);
       const tip = el("div", { className: "flagtip", id: `flag-${i}-${Math.random().toString(36).slice(2)}`, hidden: true }, el("p", {}, f.text), f.fix ? el("p", {}, el("b", {}, "Try this: "), f.fix) : "");
       const button = el("button", { type: "button", className: "flag", "data-flag": f.kind, "data-time": String(f.at), "aria-expanded": "false", "aria-controls": tip.id, onclick: toggle },
@@ -203,9 +231,9 @@
     const part = (title, list, none) => el("div", { className: "flags" }, el("h3", {}, title), list.length ? el("ol", { tabIndex: -1 }, ...list.map((i) => i.node)) : el("p", { className: "note" }, none));
     const dropped = !viewers ? "" : part(fallen.length ? `${fallen.length} sharp viewer drop${fallen.length === 1 ? "" : "s"}` : "No sharp viewer drop", items.slice(0, fallen.length), "Your viewers leave slowly, without a moment that stands out.");
     const n = flags.length - fallen.length;
-    const found = !signals ? "" : part(n ? `${n} moment${n === 1 ? "" : "s"} to look at` : "Nothing flagged", items.slice(fallen.length), "We found no dead air, no flat opening and no long still picture.");
+    const found = !signals ? "" : part(n ? `${n} moment${n === 1 ? "" : "s"} to look at` : "Nothing flagged", items.slice(fallen.length), "We found no dead air, no flat opening, no long still picture and no covered text.");
     return el("section", { className: "card timeline-card" }, el("h2", {}, signals ? "Edit timeline" : "Cut timeline"),
-      el("div", { className: "cut-layout" }, video, el("div", { className: "timeline" }, head, lanes, ticks, status, dropped, found)));
+      el("div", { className: "cut-layout" }, player ? player.node : video, el("div", { className: "timeline" }, head, lanes, ticks, status, dropped, found)));
   }
 
   globalThis.TIMELINE = { draw, curve, clock };

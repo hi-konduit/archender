@@ -187,14 +187,19 @@
         el("span", { className: "meta" }, `${mine.genre ? `${KIND[mine.genre]} · ` : ""}${cuts} cut${cuts === 1 ? "" : "s"}`),
         strip({ type: "mine", changes: mine.cuts, length: mine.seconds }, longest), scale(mine.now && cuts ? `New shot every ${mine.now.gap} s` : "", `${clock(mine.seconds)} long`)));
     const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.pack || mine.genre, L);
-    const next = globalThis.NEXT.plan({ ...video, seconds: mine.seconds, cuts: mine.cuts }, mine.missing ? null : mine.pack || mine.genre, L);
+    const said = video.opening || (mine.line && /[\p{L}\p{N}]/u.test(mine.line) ? globalThis.HOOK.read(mine.line) : null);
+    const next = globalThis.NEXT.plan({ ...video, ...(said && { opening: said }), seconds: mine.seconds, cuts: mine.cuts }, mine.missing ? null : mine.pack || mine.genre, L);
     const today = new Date(), pad = (n) => String(n).padStart(2, "0");
-    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, ...(video.retention && { retention: video.retention }), line: mine.line,
+    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, ...(video.retention && { retention: video.retention }), line: mine.line, ...(said && { opening: { times: said.times, words: said.words } }),
       made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, next, claims: mine.claims, notes: mine.notes, examples: mine.examples };
     box.replaceChildren(el("h2", { className: "over" }, mine.pack ? `Your edit next to “${mine.pack.name}”` : shown.length ? "Your edit next to real Shorts" : "Your edit"),
       el("p", { className: "note over" }, `Each line is a cut.${shown.length ? " All strips use the same time scale." : ""}`),
       el("div", { className: "rows" }, yours, ...shown.map((v, i) => (v.id ? row(v, longest) : PACKPAGE.row(v, longest, i)))),
       globalThis.PANEL.diagnosis(diagnosis, preview, video, signals, next.retention),
+      globalThis.PANEL.opening(next, video.opening || null, (opening) => {
+        paintCheck(box, mine, { ...video, opening: opening || undefined }, file, preview, ideas);
+        box.querySelector(".opening-line").scrollIntoView({ block: "start" });
+      }),
       globalThis.PANEL.retention(mine.seconds, video.retention || null, (retention) => {
         paintCheck(box, mine, { ...video, retention: retention || undefined }, file, preview, ideas);
         box.querySelector(retention ? ".timeline-card" : ".viewerform").scrollIntoView({ block: "start" });
