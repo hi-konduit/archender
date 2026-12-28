@@ -12,9 +12,10 @@
   const tickClock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const word = (n) => { const v = round1(n); return `${v} second${v === 1 ? "" : "s"}`; };
   // Tick labels every 5 seconds on a wide bar, every 10 on a phone, every 20 for long videos, so they never overlap.
+  const LABEL = 32, SPACE = 4; // pixels: a label like "0:45", and the least room between two
   const tickStep = (seconds, width) => {
-    const per5 = width / Math.max(1, seconds) * 5; // pixels for 5 seconds; a label like "0:45" is about 30px
-    return per5 >= 34 ? 5 : per5 * 2 >= 34 ? 10 : 20;
+    const per5 = width / Math.max(1, seconds) * 5, least = LABEL * 1.5 + SPACE; // the first label starts at 0:00, the others have their time in the middle
+    return per5 >= least ? 5 : per5 * 2 >= least ? 10 : 20;
   };
   const at = (node, prop, value) => { node.style.setProperty(prop, value); return node; };
 
@@ -53,7 +54,7 @@
       head.append(at(el("span", { className: "longest-label" }, `Longest shot ${round1(shot.seconds)} s`),
         "left", `max(60px, min(calc(${x}% - 42px), calc(100% - 128px)))`)); // sits right of the "Opening" label, near the line
     }
-    const status = el("p", { className: "note cutstatus", role: "status" }, cuts.length ? "Press a line to jump to that cut." : "We found no cuts in this video.");
+    const status = el("p", { className: "note cutstatus", role: "status" }, cuts.length ? "Press a line to jump to that cut, or drag to move through the video." : "We found no cuts in this video.");
 
     // The playhead is a slider: drag it, or move it with the arrow keys.
     const playhead = el("span", { className: "playhead", role: "slider", tabIndex: 0, "aria-label": "Position in the video", "aria-valuemin": 0, "aria-valuemax": round1(seconds) });
@@ -77,20 +78,29 @@
       e.preventDefault();
       calm();
       seek(to);
+      status.textContent = shotAt(Math.max(0, Math.min(seconds, to)));
     };
 
-    // Dragging. A press on a cut or a flag stays a press on that button.
-    let dragging = false;
+    // Dragging. A press on a cut or a flag stays a press on that button, until the finger or the mouse moves: then it is a drag.
+    const MOVED = 5; // pixels
+    let dragging = false, pressed = null, dragged = false;
     const under = (e) => { const r = lanes.getBoundingClientRect(); return (e.clientX - r.left) / r.width * seconds; };
+    const shotAt = (time) => { const n = cuts.filter((t) => t <= time).length; return `${clock(time)}, in shot ${n + 1} of ${cuts.length + 1}.`; };
+    const drag = (e) => { const to = Math.max(0, Math.min(seconds, under(e))); seek(to); status.textContent = shotAt(to); };
+    const begin = (e) => { dragging = true; lanes.setPointerCapture(e.pointerId); calm(); drag(e); };
     lanes.onpointerdown = (e) => {
-      if (e.button || e.target.closest("button")) return;
-      dragging = true;
-      lanes.setPointerCapture(e.pointerId);
-      calm();
-      seek(under(e));
+      dragged = false;
+      if (e.button) return;
+      if (e.target.closest("button")) pressed = { x: e.clientX, id: e.pointerId };
+      else begin(e);
     };
-    lanes.onpointermove = (e) => { if (dragging) seek(under(e)); };
-    lanes.onpointerup = lanes.onpointercancel = () => { dragging = false; };
+    lanes.onpointermove = (e) => {
+      if (dragging) drag(e);
+      else if (pressed?.id === e.pointerId && Math.abs(e.clientX - pressed.x) > MOVED) { dragged = true; begin(e); }
+    };
+    lanes.onpointerup = lanes.onpointercancel = () => { dragging = false; pressed = null; };
+    lanes.onpointerleave = () => { if (!dragging) pressed = null; };
+    lanes.addEventListener("click", (e) => { if (dragged && e.detail) e.stopPropagation(); dragged = false; }, true); // the end of a drag is no press, but the Enter key always is
 
     // Cuts. The group is one Tab stop, and Left/Right move between the marks.
     const marks = [];
@@ -153,11 +163,14 @@
       if (ticks.dataset.key === key) return;
       ticks.dataset.key = key;
       const list = [];
+      let taken = -SPACE; // where the last label ends
       for (let t = 0; t <= seconds + 1e-6; t += step) {
-        if (t > 0 && pct(t) > 88 && width * (1 - t / seconds) < 34) continue; // the end label would sit on the one before it
-        const x = pct(t), tick = el("span", { className: "tick" }, tickClock(t));
+        const x = pct(t), left = x / 100 * width - (x > 94 ? LABEL : x > 0 ? LABEL / 2 : 0);
+        if (left < taken + SPACE) continue;
+        taken = left + LABEL;
+        const tick = el("span", { className: "tick" }, tickClock(t));
         tick.style.left = `${x}%`;
-        if (x > 94) tick.style.transform = "translateX(-100%)"; else if (x > 0) tick.style.transform = "translateX(calc(-50% + 1.5px))"; // 1.5px keeps the first and second label apart
+        if (x > 94) tick.style.transform = "translateX(-100%)"; else if (x > 0) tick.style.transform = "translateX(-50%)";
         list.push(tick);
       }
       ticks.replaceChildren(...list);

@@ -48,6 +48,7 @@
   function card(pack, say) {
     const longest = Math.max(...pack.videos.map((v) => v.seconds)), heard = pack.videos.filter((v) => v.sound?.hook);
     const facts = [`${pack.videos.length} videos`, pack.starter ? "from the library, cuts only" : heard.length ? "cuts, sound and movement" : "cuts and movement"];
+    const saved = UI.el("p", { className: "note", role: "status" }); // next to the button, because the list can be longer than the screen
     const remove = pack.starter ? "" : UI.el("button", { className: "plain", type: "button", "data-act": "delete", onclick: async () => {
       if (!remove.dataset.sure) { // a second press deletes
         remove.dataset.sure = "1"; remove.textContent = "Yes, delete it";
@@ -61,7 +62,7 @@
         UI.el("p", { className: "vstop" }, v.id ? UI.el("a", { className: "title", href: `#video/${v.id}` }, v.name) : UI.el("span", { className: "title" }, v.name)),
         UI.strip({ type: "normal", changes: v.cuts, length: v.seconds }, longest), UI.scale(cutsOf(v.cuts.length), `${UI.clock(v.seconds)} long`)))),
       UI.el("div", { className: "acts" }, UI.el("a", { className: "go", href: `#check/${pack.id}` }, "Check mine against this"),
-        UI.el("button", { className: "plain", type: "button", "data-act": "export", onclick: () => { say.textContent = `Saved ${save(pack)}.`; } }, "Save as a file"), remove));
+        UI.el("button", { className: "plain", type: "button", "data-act": "export", onclick: () => { saved.textContent = `Saved ${save(pack)}.`; } }, "Save as a file"), remove, saved));
   }
 
   function open() {
