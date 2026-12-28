@@ -13,7 +13,9 @@ Ask how popular YouTube Shorts are made. Get a short answer, with the videos beh
 - **See what the app covers.** Lay the buttons of TikTok, Reels or Shorts over your 9:16 video, and get the moments where they would cover your captions.
 - **Time your first line.** How many words it has, how fast you say them, and what to change.
 - **Rank your own videos.** One command, or your AI agent, puts 2 to 5 videos in order and names the first fix for each.
+- **See what a new cut changed.** Give the old and the new version of a video: which problems are fixed, which are new, and every number before and after.
 - **Put two videos side by side.** Your video and a real Short, another file, or a video from a pack.
+- **Send a report to anyone.** Every report can be one web page that opens on a phone and without internet.
 - **Know what is real.** Every claim is marked "Proven" (counted from the videos) or "Guess" (what the numbers may mean).
 
 ## Try it
@@ -49,7 +51,7 @@ You also get:
 - **What to research & fix next**: an ordered list of edits with times, what each edit does to your score, Shorts to study for the same gap, and what the numbers can't tell.
 - **A report** to save as a web page, Markdown or JSON. It is made on your computer. The web page is one file with the scores, the cut strip, the flags and a checklist. It opens on a phone and without internet, and it loads nothing.
 
-**Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack.
+**Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack. **Save as web page** works here too, next to Markdown and JSON.
 
 ## What to research & fix next
 
@@ -68,10 +70,11 @@ An AI agent on your computer can also ask for it over MCP. Download this folder 
 { "mcpServers": { "archender": { "command": "node", "args": ["/path/to/archender/archender.mjs", "mcp"] } } }
 ```
 
-It has three tools, and none of them needs a key:
+It has four tools, and none of them needs a key:
 
 - `what_next` gives the plan for a video file, a saved JSON report, or a length and a list of cuts. It also takes your retention numbers, your first line (`line`) and a transcript (`transcript`).
 - `compare_videos` puts 2 to 5 videos or saved reports in order. It also takes a transcript for each (`transcripts`).
+- `diff_videos` says what changed between an old cut (`old`) and a new cut (`new`).
 - `ask_library` answers a question from the counted videos.
 
 The same plan in your terminal, with or without what you say:
@@ -80,7 +83,7 @@ The same plan in your terminal, with or without what you say:
 node archender.mjs check my-video.mp4 --kind story --transcript my-video.srt
 ```
 
-`--line "In this town, nobody can lie."` works too, without the speed. `--json` gives JSON. `--html report.html` saves the whole report as one web page. Without a name it is called `archender-my-video.html`. It is made for one video, not for two side by side.
+`--line "In this town, nobody can lie."` works too, without the speed. `--json` gives JSON. `--html report.html` saves the whole report as one web page. Without a name it is called `archender-my-video.html`.
 
 ## Where viewers leave
 
@@ -96,7 +99,19 @@ node archender.mjs compare one.mp4 two.mp4 three.mp4 --kind story
 
 This prints a table with the hook and pacing scores, loudness, opening sound jump, dead air, movement and blur of each video, how often TikTok, Reels and Shorts would cover its text, the first fix for each, and which one has the strongest measured opener and pacing. `--kind` is `story`, `business` or `explainer`. Without it the videos are compared only with each other. `--json` gives JSON. To compare the opening lines too, give `--transcript FILE` once for each video, in the same order, with `-` for a video without one.
 
-It needs Chrome or Chromium, and opens it hidden. A sharp Short can take a minute or more the first time. After that the numbers (not the video) come from a cache folder, `~/.cache/archender` on Linux. You can delete it.
+`--html report.html` saves one web page with the order, the edits of all videos on one time scale, the first fix for each and every number. Without a name it is called `archender-one-vs-two.html` for two videos and `archender-3-videos.html` for three.
+
+`check`, `compare` and `diff` need Chrome or Chromium, and open it hidden. A sharp Short can take a minute or more the first time. After that the numbers (not the video) come from a cache folder, `~/.cache/archender` on Linux. You can delete it.
+
+## Old cut, new cut
+
+```
+node archender.mjs diff old.mp4 new.mp4 --kind story
+```
+
+This tells you if your edit helped. It checks five measured problems: missing sound, dead air, a flat opening sound, a picture that stands still, and text under the buttons of TikTok, Reels or Shorts. Each one is fixed, smaller, bigger, new, or still there. When something can't be measured in the new version, it says "Can't tell" and never "Fixed".
+
+Below that is every number before and after: the scores, the cuts, the loudness, the opening sound, the movement, the soft background and the motion blur. A higher score is called faster, not better. `--json` and `--html report.html` work here too. Without `--kind` the scores stand next to story videos.
 
 ## Reference packs
 
@@ -121,7 +136,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
 10. `site/retention.js` reads the viewer numbers, finds the drops and looks up what was measured there.
 11. `site/safe.js` finds rows of letters that stay in one place and compares them with the zones of each app. `site/hook.js` reads a transcript and counts the opening line. Neither uses AI.
-12. `films.mjs` measures files for `compare.mjs` (the ranking) and `mcp.mjs` (the AI tools), with the same code as the page.
+12. `films.mjs` measures files for `compare.mjs` (the ranking), `diff.mjs` (old and new cut) and `mcp.mjs` (the AI tools), with the same code as the page.
 13. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
 
 A difference is called a weak hint only if shuffling the videos gives one that big less than 5 times in 100. Even then it is marked "Guess".
@@ -147,6 +162,7 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - A viewer drop next to a silence or a long shot is a hint, no proof. The report says how many other moments of your video would match too.
 - We found no official description of the columns in a YouTube Studio file, and tested with files we made ourselves. If yours is not read, type a few points.
 - `compare` puts videos in order by cutting speed. It says nothing about which one is better or gets more views.
+- `diff` calls small changes "about the same": under 0.5 dB of loudness, 1 dB in the opening, 2 points of movement and 5 points of blur. We chose these limits after saving two films again without editing them. It compares numbers, so it can't see if the new story, joke or picture is better.
 - 2 to 5 videos show how somebody edits. They can't show why their videos get views.
 - Packs belong to one browser and one address. The web page and the program on your computer do not share them.
 - Check mine has no numbers for 1 breakout, because it could not be measured. It does not use famous videos in its claims or scores.

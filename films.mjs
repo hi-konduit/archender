@@ -35,6 +35,15 @@ async function inPage(base) {
   await post("end", {});
 }
 
+// Deletes the browser's temp folder. Its helper programs can write a last file just after the browser stops, which brings the folder back, so look again until it stays away.
+export async function discard(folder, tries = 20) {
+  for (let i = 0; i < tries; i++) {
+    try { rmSync(folder, { recursive: true, force: true }); } catch { /* still in use */ }
+    await new Promise((r) => setTimeout(r, 250));
+    if (!existsSync(folder)) return;
+  }
+}
+
 // paths: the videos that are not in the cache. Gives one { video } or { error, fix? } for each. fix: the ffmpeg command for a video that the browser can't decode.
 async function browse(paths, onProgress) {
   const chromium = BROWSERS.find((p) => p && existsSync(p));
@@ -77,7 +86,7 @@ async function browse(paths, onProgress) {
     if (child && child.exitCode === null && child.signalCode === null && child.pid) { const gone = new Promise((r) => child.once("exit", r)); child.kill(); await Promise.race([gone, new Promise((r) => setTimeout(r, 5000).unref())]); child.kill("SIGKILL"); }
     server.closeAllConnections();
     server.close();
-    try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a temp folder */ }
+    await discard(home);
   }
   return out.map((r) => r || { error: "The browser stopped before this video was measured." });
 }

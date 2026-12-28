@@ -94,6 +94,7 @@ const port = Number(process.env.PORT ?? 4117);
 server.on("error", (e) => { console.error(e.code === "EADDRINUSE" ? `Port ${port} is busy. ArchEnder may already be open at http://localhost:${port}` : e.message); process.exit(1); });
 if (process.argv[2] === "mcp") await (await import("./mcp.mjs")).serve(); // for AI agents: no page, no port
 else if (process.argv[2] === "compare") process.exitCode = await (await import("./compare.mjs")).command(process.argv.slice(3)); // puts videos in order in the terminal
+else if (process.argv[2] === "diff") process.exitCode = await (await import("./diff.mjs")).command(process.argv.slice(3)); // an old cut next to a new cut
 else if (process.argv[2] === "check") process.exitCode = await (await import("./compare.mjs")).checkCommand(process.argv.slice(3)); // the plan for one video
 else server.listen(port, "127.0.0.1", () => {
   const url = `http://localhost:${server.address().port}`;

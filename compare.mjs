@@ -7,10 +7,15 @@ export const KINDS = Object.keys(E.GENRES);
 const round1 = (n) => Math.round(n * 10) / 10, sec = (n) => `${round1(n)} second${round1(n) === 1 ? "" : "s"}`;
 const ABOUT = "The order is the middle of the hook score and the pacing score. With the same middle, fewer measured problems comes first, and then the bigger sound jump. A score says how fast a video is cut, not how good it is. Nothing here predicts views. Soft background, motion blur and text under app buttons are estimates.";
 
+// Two files can have the same name. The second one gets "(2)".
+function apart(videos) {
+  const taken = new Set();
+  return videos.map((v) => { let name = v.name; for (let i = 2; taken.has(name); i++) name = `${v.name} (${i})`; taken.add(name); return name === v.name ? v : { ...v, name }; });
+}
+
 // videos: 2 to 5 measured videos. kind: a kind of Short from the library, or null to compare them only with each other.
 export function rank(videos, kind = null) {
-  const seen = new Map(), named = videos.map((v) => { const n = (seen.get(v.name) || 0) + 1; seen.set(v.name, n); return n > 1 ? { ...v, name: `${v.name} (${n})` } : v; });
-  const bench = kind || { name: "this comparison", videos: named };
+  const named = apart(videos), bench = kind || { name: "this comparison", videos: named };
   const rows = named.map((v) => {
     const d = REPORT.diagnose(v, bench, L), { fixes, safe_zones, opening_line } = NEXT.plan(v, bench, L), now = Object.fromEntries(SIGNALS.rows(v).map((r) => [r.key, r])), first = fixes[0];
     const n = (key) => ({ value: now[key].value, show: now[key].show });
@@ -39,8 +44,8 @@ export function rank(videos, kind = null) {
   };
 }
 
-// transcripts: one for each file, in the same order, or null for none.
-export async function compare(files, kind = null, onProgress, transcripts = []) {
+// transcripts: one for each file, in the same order, or null for none. Gives the ranking, and the measured videos behind it.
+export async function measured(files, kind = null, onProgress, transcripts = []) {
   if (!Array.isArray(files) || files.length < PACKS.LEAST || files.length > PACKS.MOST || !files.every((f) => typeof f === "string" && f)) throw new Error(`Give ${PACKS.LEAST} to ${PACKS.MOST} files: videos, or JSON reports saved by ArchEnder.`);
   if (kind !== null && !KINDS.includes(kind)) throw new Error(`kind must be one of: ${KINDS.join(", ")}.`);
   if (!Array.isArray(transcripts) || transcripts.length > files.length) throw new Error("Give at most one transcript for each video, in the same order.");
@@ -49,10 +54,12 @@ export async function compare(files, kind = null, onProgress, transcripts = []) 
   said.forEach((opening, i) => { if (opening && found[i].video) found[i].video.opening = opening; });
   const good = found.filter((f) => f.video), skipped = found.flatMap((f, i) => (f.error ? [{ file: files[i], why: f.error, ...(f.fix && { fix: f.fix }) }] : []));
   if (good.length < PACKS.LEAST) throw new Error(`There are not enough videos to compare. ${skipped.map((s) => `${s.file}: ${s.why}`).join(" ")}`);
-  return { ...rank(good.map((f) => f.video), kind), skipped };
+  const videos = apart(good.map((f) => f.video));
+  return { videos, ranking: { ...rank(videos, kind), skipped } };
 }
+export const compare = async (...ask) => (await measured(...ask)).ranking;
 
-const cell = (s) => String(s).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/([\\|*_`~[\]])/g, "\\$1");
+export const cell = (s) => String(s).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/([\\|*_`~[\]])/g, "\\$1");
 export function markdown(c) {
   const and = (names) => names.map((n) => `**${cell(n)}**`).join(" and "), n = c.videos.length;
   const time = (t) => (t === null ? "none" : `${round1(t)} s`);
@@ -71,25 +78,44 @@ export function markdown(c) {
     ...(c.skipped.length ? ["## Not measured", "", ...c.skipped.map((s) => `- ${cell(s.file)}: ${s.fix ? `${s.why.slice(0, -s.fix.length)}\`${s.fix}\`` : s.why}`), ""] : []), c.about, ""].join("\n");
 }
 
-const USAGE = `Usage: archender compare VIDEO VIDEO [VIDEO..] [--kind ${KINDS.join("|")}] [--transcript FILE..] [--json]
-Puts 2 to 5 videos in order. Give --transcript once for each video, in the same order, and "-" to skip one. A JSON report saved by ArchEnder also works. A sharp video can take a minute or more the first time.`;
+// What the three commands share. known: the options with a value. Gives { done, code } when there is nothing left to do.
+export function options(args, known, usage) {
+  const out = { files: [], transcripts: [], json: false, html: null };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i], name = a.slice(2);
+    if (a === "--json") out.json = true;
+    else if (a === "--html") out.html = /\.html?$/i.test(args[i + 1] ?? "") ? args[++i] : "";
+    else if (a === "--help" || a === "-h") { console.log(usage); return { done: true, code: 0 }; }
+    else if (a.startsWith("--") && known.includes(name)) { const value = args[++i] ?? ""; if (name === "transcript") out.transcripts.push(!value || value === "-" ? null : value); out[name] = value; }
+    else if (a.startsWith("--")) { console.error(`Unknown option: ${a}\n${usage}`); return { done: true, code: 1 }; }
+    else out.files.push(a);
+  }
+  return out;
+}
+// Says how far each file is, on stderr, in steps of 25%.
+export function teller(files) {
+  const told = new Map();
+  return (i, part) => { const p = Math.floor(part * 4) * 25; if (told.get(i) !== p) { told.set(i, p); console.error(`${files[i]}: ${p}%`); } };
+}
+const today = () => { const d = new Date(), pad = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// Writes a report as one web page. path: "" for a name made from the videos.
+export async function save(path, name, report) {
+  const to = path || EXPORT.filename(name, "html");
+  await writeFile(to, EXPORT.html({ made: today(), ...report }));
+  console.error(`Saved the report: ${to}`);
+}
+
+const USAGE = `Usage: archender compare VIDEO VIDEO [VIDEO..] [--kind ${KINDS.join("|")}] [--transcript FILE..] [--json] [--html [FILE.html]]
+Puts 2 to 5 videos in order. Give --transcript once for each video, in the same order, and "-" to skip one. A JSON report saved by ArchEnder also works. --html saves the comparison as one web page that works without internet. A sharp video can take a minute or more the first time.`;
 // The command. Gives the exit code. The table goes to stdout, everything else to stderr.
 export async function command(args) {
-  const files = [], transcripts = [];
-  let kind = null, json = false;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--json") json = true;
-    else if (args[i] === "--kind") kind = args[++i] ?? "";
-    else if (args[i] === "--transcript") { const t = args[++i]; transcripts.push(!t || t === "-" ? null : t); }
-    else if (args[i] === "--help" || args[i] === "-h") { console.log(USAGE); return 0; }
-    else if (args[i].startsWith("--")) { console.error(`Unknown option: ${args[i]}\n${USAGE}`); return 1; }
-    else files.push(args[i]);
-  }
-  if (!files.length) { console.error(USAGE); return 1; }
-  const told = new Map();
+  const o = options(args, ["kind", "transcript"], USAGE);
+  if (o.done) return o.code;
+  if (!o.files.length) { console.error(USAGE); return 1; }
   try {
-    const c = await compare(files, kind, (i, part) => { const p = Math.floor(part * 4) * 25; if (told.get(i) !== p) { told.set(i, p); console.error(`${files[i]}: ${p}%`); } }, transcripts);
-    process.stdout.write(json ? `${JSON.stringify(c, null, 2)}\n` : markdown(c));
+    const { videos, ranking } = await measured(o.files, o.kind ?? null, teller(o.files), o.transcripts);
+    if (o.html !== null) { await save(o.html, videos.length === 2 ? videos.map((v) => v.name.replace(/\.\w+$/, "")).join(" vs ") : `${videos.length} videos`, { kind: "compare", ranking, videos }); if (!o.json) return 0; }
+    process.stdout.write(o.json ? `${JSON.stringify(ranking, null, 2)}\n` : markdown(ranking));
     return 0;
   } catch (e) { console.error(e.message); return 1; }
 }
@@ -98,29 +124,18 @@ const CHECK_USAGE = `Usage: archender check VIDEO [--kind ${KINDS.join("|")}] [-
 Says what to research and fix next in one video, with the text under app buttons and the opening line. The transcript can be SRT, VTT, the JSON from Whisper, or plain text. --html saves the whole report as one web page that works without internet.`;
 // The same plan as on the page and in the MCP tool what_next.
 export async function checkCommand(args) {
-  const files = [], ask = {};
-  let json = false, html = null;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--json") json = true;
-    else if (args[i] === "--html") html = /\.html?$/i.test(args[i + 1] ?? "") ? args[++i] : "";
-    else if (["--kind", "--line", "--transcript"].includes(args[i])) ask[args[i].slice(2)] = args[++i] ?? "";
-    else if (args[i] === "--help" || args[i] === "-h") { console.log(CHECK_USAGE); return 0; }
-    else if (args[i].startsWith("--")) { console.error(`Unknown option: ${args[i]}\n${CHECK_USAGE}`); return 1; }
-    else files.push(args[i]);
-  }
-  if (files.length !== 1) { console.error(CHECK_USAGE); return 1; }
+  const o = options(args, ["kind", "line", "transcript"], CHECK_USAGE);
+  if (o.done) return o.code;
+  if (o.files.length !== 1) { console.error(CHECK_USAGE); return 1; }
   try {
-    const { study } = await import("./mcp.mjs");
-    let told = -1;
-    const { video, kind, saved, plan } = await study({ file: files[0], ...ask }, (_, part) => { const p = Math.floor(part * 4) * 25; if (p !== told) { told = p; console.error(`${files[0]}: ${p}%`); } });
-    if (html !== null) {
-      const day = new Date(), pad = (n) => String(n).padStart(2, "0"), path = html || EXPORT.filename(video.name, "html");
-      const report = saved?.pack && !kind ? saved : EXPORT.build(CHECK.compare({ seconds: video.seconds, cuts: video.cuts }, kind, ask.line ?? saved?.line ?? "", L), video, `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`, L);
-      await writeFile(path, EXPORT.html(report));
-      console.error(`Saved the report: ${path}`);
-      if (!json) return 0;
+    const { study } = await import("./mcp.mjs"), { line, kind: asked, transcript: said } = o;
+    const { video, kind, saved, plan } = await study({ file: o.files[0], line, kind: asked, transcript: said }, teller(o.files));
+    if (o.html !== null) {
+      const build = () => EXPORT.build(CHECK.compare({ seconds: video.seconds, cuts: video.cuts }, kind, line ?? saved?.line ?? "", L), video, today(), L);
+      await save(o.html, video.name, saved?.pack && !kind ? saved : build());
+      if (!o.json) return 0;
     }
-    process.stdout.write(json ? `${JSON.stringify(plan, null, 2)}\n` : `# ArchEnder: ${cell(basename(files[0]))}\n\n${NEXT.lines(plan, cell).join("\n")}\n`);
+    process.stdout.write(o.json ? `${JSON.stringify(plan, null, 2)}\n` : `# ArchEnder: ${cell(basename(o.files[0]))}\n\n${NEXT.lines(plan, cell).join("\n")}\n`);
     return 0;
   } catch (e) { console.error(e.message); return 1; }
 }

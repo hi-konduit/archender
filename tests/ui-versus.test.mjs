@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { CHROMIUM, start } from "./browser/chromium.mjs";
 
 const CLIP = fileURLToPath(new URL("browser/clip.webm", import.meta.url));
@@ -41,7 +41,7 @@ test("your file next to a library video: strips, numbers, rhythm and meaning", {
     assert.equal(seen.floors, 1, "all rhythm bars stand on one line");
     assert.match(seen.text, /does not say how good it is or how many views/);
     assert.doesNotMatch(seen.text, /undefined|NaN|\[object/);
-    assert.equal(seen.exports, 2);
+    assert.equal(seen.exports, 3);
     await noSide(page);
     assert.deepEqual(page.errors, []);
   }
@@ -49,6 +49,7 @@ test("your file next to a library video: strips, numbers, rhythm and meaning", {
 
 test("two files: the same clip twice gives the same numbers, and the report is saved", { skip: SKIP }, async () => {
   const page = await app.page(1280, 900), name = "<img src=x onerror=alert(1)>.webm", other = join(work, name), down = mkdtempSync(join(work, "down-"));
+  let saved = "";
   copyFileSync(CLIP, other);
   await page.go("#versus");
   await page.click(`#versus label:has(input[name=vs-source][value=file])`);
@@ -63,13 +64,21 @@ test("two files: the same clip twice gives the same numbers, and the report is s
   assert.equal(await page.js(`document.querySelectorAll("img[src=x]").length`), 0);
 
   await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: down });
-  for (const kind of ["md", "json"]) {
+  for (const kind of ["html", "md", "json"]) {
     await page.click(`#versus [data-export=${kind}]`);
     const file = join(down, await page.until(`(document.querySelector("#versus .export-say").textContent.match(/^Saved (.*\\.${kind})\\.$/) || [])[1]`, 5000));
     for (let i = 0; i < 100 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 50));
     const text = readFileSync(file, "utf8");
     assert.doesNotMatch(text, /undefined|NaN|\[object/);
-    if (kind === "json") assert.equal(JSON.parse(text).kind, "versus"); else assert.match(text, /out of 100/);
+    if (kind === "json") assert.equal(JSON.parse(text).kind, "versus"); else if (kind === "html") { assert.match(text, /id="strips"/); assert.ok(!/<img|<script/.test(text) && text.includes("&lt;img src=x")); saved = file; } else assert.match(text, /out of 100/);
+  }
+  // The saved page itself, on a desktop and on a phone.
+  for (const [w, h] of [[1280, 900], [390, 844], [320, 700]]) {
+    const own = await app.page(w, h);
+    await own.send("Page.navigate", { url: pathToFileURL(saved).href });
+    await own.until(`document.readyState === "complete" && !!document.querySelector("#strips")`, 10000);
+    await noSide(own);
+    assert.equal(await own.js(`performance.getEntriesByType("resource").length`), 0, "loads nothing");
   }
   assert.deepEqual(page.errors, []);
 });

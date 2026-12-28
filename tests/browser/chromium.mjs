@@ -47,7 +47,7 @@ export async function start(extra = {}) {
     tabs.clear();
     await stop(browser);
     await stop(app);
-    await until("the temp folder to go", 3000, () => { try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); return true; } catch { return false; } }).catch(() => {});
+    await until("the temp folder to stay away", 5000, async () => { try { rmSync(home, { recursive: true, force: true }); } catch { /* still in use */ } await sleep(250); return !existsSync(home); }).catch(() => {}); // helper programs can write a last file and bring it back
   };
   try {
     app.stderr.on("data", (d) => (appOut += d));

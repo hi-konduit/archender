@@ -146,7 +146,7 @@
       say.textContent = `Saved ${file}.`;
     }
     return el("div", { className: "acts" },
-      report.kind === "check" ? el("button", { className: "plain", type: "button", "data-export": "html", onclick: () => save("html") }, "Save as web page") : "",
+      el("button", { className: "plain", type: "button", "data-export": "html", onclick: () => save("html") }, "Save as web page"),
       el("button", { className: "plain", type: "button", "data-export": "md", onclick: () => save("md") }, "Save as Markdown"),
       el("button", { className: "plain", type: "button", "data-export": "json", onclick: () => save("json") }, "Save as JSON"),
       say);

@@ -3,6 +3,7 @@
 import { createInterface } from "node:readline";
 import { open, transcript as readTranscript } from "./films.mjs";
 import { compare, KINDS, markdown } from "./compare.mjs";
+import { markdown as diffMarkdown, measured as diffed } from "./diff.mjs";
 const { LIBRARY: L, ENGINE: E, HOOK, NEXT, PACKS, RETENTION } = globalThis;
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -23,6 +24,12 @@ const TOOLS = [
       files: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 5, description: "Paths of videos, or of JSON reports saved by ArchEnder." },
       transcripts: { type: "array", maxItems: 5, items: { type: ["string", "array", "object", "null"] }, description: "What is said in each video, in the same order as files: SRT, VTT, Whisper JSON, or a path. null for a video without one." },
       kind: { type: "string", enum: KINDS, description: "The kind of real Shorts to score against. Leave it out to compare the videos only with each other." } } } },
+  { name: "diff_videos", title: "What changed between two cuts of one video",
+    description: "Measures an old cut and a new cut of the same video on this computer and says what changed: which measured problems are fixed, smaller, bigger or new (dead air, a flat opening, a still picture, missing sound, text under the buttons of TikTok, Reels and Shorts), and every number before and after (hook and pacing scores, cuts, loudness, movement, blur estimates). Use it after an edit, to check that a fix worked and broke nothing else. Report `improved` and `got_worse` both. `cannot_tell` is unknown: never call it fixed. A higher score means faster, not better, and nothing predicts views.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["old", "new"], properties: {
+      old: { type: "string", description: "Path of the old cut: a video, or a JSON report saved by ArchEnder." },
+      new: { type: "string", description: "Path of the new cut: a video, or a JSON report saved by ArchEnder." },
+      kind: { type: "string", enum: KINDS, description: "The kind of real Shorts to score both against. Without it: story." } } } },
   { name: "ask_library", title: "Ask the 60 measured Shorts",
     description: "Answers a question about how Shorts open, get edited, sound and end. \"proven\" lines are counted from the videos. \"guess\" lines are guesses: say so when you repeat them.",
     inputSchema: { type: "object", additionalProperties: false, required: ["question"], properties: { question: { type: "string", maxLength: 500 } } } },
@@ -66,7 +73,7 @@ function askLibrary({ question }) {
 }
 
 async function call({ name, arguments: args, _meta }) {
-  const run = { what_next: whatNext, ask_library: askLibrary, compare_videos: ({ files, kind, transcripts }, progress) => compare(files, kind ?? null, progress, transcripts ?? []) }[name];
+  const run = { what_next: whatNext, ask_library: askLibrary, compare_videos: ({ files, kind, transcripts }, progress) => compare(files, kind ?? null, progress, transcripts ?? []), diff_videos: async ({ old, new: next, kind }, progress) => (await diffed(old, next, kind, progress)).diff }[name], table = { compare_videos: markdown, diff_videos: diffMarkdown }[name];
   if (!run) throw Object.assign(new Error(`Unknown tool: ${name}`), { code: -32602 });
   try {
     const token = _meta?.progressToken, parts = []; // for clients that show progress, or wait longer when they see some
@@ -74,16 +81,16 @@ async function call({ name, arguments: args, _meta }) {
       const before = parts.reduce((a, b) => a + (b || 0), 0);
       parts[i] = Math.max(parts[i] || 0, part);
       const now = parts.reduce((a, b) => a + (b || 0), 0);
-      if (now > before) write({ method: "notifications/progress", params: { progressToken: token, progress: now, total: Array.isArray(args?.files) ? args.files.length : 1 } });
+      if (now > before) write({ method: "notifications/progress", params: { progressToken: token, progress: now, total: name === "diff_videos" ? 2 : Array.isArray(args?.files) ? args.files.length : 1 } });
     };
     const out = await run(args && typeof args === "object" ? args : {}, progress);
-    return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }, ...(name === "compare_videos" ? [{ type: "text", text: markdown(out) }] : [])], structuredContent: out };
+    return { content: [{ type: "text", text: JSON.stringify(out, null, 2) }, ...(table ? [{ type: "text", text: table(out) }] : [])], structuredContent: out };
   } catch (e) { return { isError: true, content: [{ type: "text", text: e.message }] }; }
 }
 
 async function answer({ method, params = {} }) {
-  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.3.0" },
-    instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call it again with the new version. Use compare_videos to choose between videos. It counts speed, sound, movement, words and where captions sit. It cannot judge the idea, and it never predicts views." };
+  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.4.0" },
+    instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call diff_videos with the old and the new version to see if they worked. Use compare_videos to choose between videos. It counts speed, sound, movement, words and where captions sit. It cannot judge the idea, and it never predicts views." };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };
   if (method === "tools/call") return call(params);
