@@ -177,7 +177,7 @@ test("just measuring shows the lanes without scores, and says so in the report",
   assert.deepEqual(page.errors, []);
 });
 
-test("side by side draws sound and movement for files, and a starter pack video says not measured", { skip: SKIP }, async () => {
+test("side by side draws sound and movement for files, and a starter pack video brings its own numbers", { skip: SKIP }, async () => {
   const page = await app.page(390, 844), done = `/^Done/.test(${status("versus")})`;
   await page.go("#versus");
   await page.file("#vs-file-a", LOUD);
@@ -191,9 +191,26 @@ test("side by side draws sound and movement for files, and a starter pack video 
   await page.click(`#versus label:has(input[value=pack])`);
   await page.click("#versus button.go");
   await page.until(`!document.querySelector("#versus button.go").disabled && ${done}`, 30000);
-  assert.deepEqual(await row("Dead air"), ["1 gap", "Not measured"]);
+  const [mine, theirs] = await row("Dead air");
+  assert.equal(mine, "1 gap"); assert.match(theirs, /^\d+ gaps?$/);
+  assert.equal(await page.js(`document.querySelectorAll('.vslane[data-lane="motion"] svg').length`), 2);
   assert.match(await page.js(`document.querySelector("#versus .meaning").textContent`), /videos in “Story: breakouts”/);
   await noSide(page);
+  assert.deepEqual(page.errors, []);
+});
+
+test("the page estimates soft background and motion blur, and tells a film apart from the same film with more blur", { skip: SKIP }, async () => {
+  const page = await app.page(1280, 900), seen = {};
+  for (const name of ["before", "after"]) {
+    await page.go("#check");
+    await page.file("#file", clip(`blur-${name}.webm`));
+    await page.click("#check .checkform button.go");
+    await page.until(`/^Done/.test(${status("check")}) && document.querySelector("#check .strip .title, #check .cut-layout")`, 30000);
+    seen[name] = await page.js(`["soft_back", "smear"].map((k) => parseInt(document.querySelector('.signals tr[data-row="' + k + '"] td').textContent, 10))`);
+    assert.equal(await page.js(`document.querySelectorAll('.next [data-part="estimates"] li').length`), 2);
+    await page.go("#");
+  }
+  assert.ok(seen.after[0] >= seen.before[0] + 10 && seen.after[1] > seen.before[1], JSON.stringify(seen));
   assert.deepEqual(page.errors, []);
 });
 

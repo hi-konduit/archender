@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-for (const f of ["library", "engine", "measure", "sound", "signals", "check", "packs", "report", "next", "export", "ai"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "next", "export", "ai"]) await import(`../site/${f}.js`);
 const { NEXT, REPORT, EXPORT, AI, CHECK, SIGNALS, LIBRARY: L } = globalThis;
 
 const GOOD = { lufs: -14, energy: [], quiet: [], hook: { start: 0, rise: 12, at: 0.5, against: 1, flat: "" } };
@@ -57,9 +57,36 @@ test("research fits the gap, with real videos and their measured numbers", () =>
   const slow = NEXT.plan(film({ cuts: [] }), "explainer", L).research.find((r) => r.gap === "hook_pacing" || r.gap === "pacing");
   assert.equal(slow.niche.genre, "story", "the kind with the fastest cuts");
   assert.ok(slow.videos.some((v) => all.some((x) => x.id === v.id)), "one video of that kind is in the list");
-  const silent = p.research.find((r) => r.gap === "silence");
-  assert.match(silent.note, /no sound or movement numbers/);
-  assert.ok(silent.videos.every((v) => /no measurements/.test(v.shows)));
+});
+test("sound and movement research cites what was measured in the library", () => {
+  const middle = (n) => { n.sort((a, b) => a - b); return Math.round((n[(n.length - 1) >> 1] + n[n.length >> 1]) * 5) / 10; };
+  const row = (id, key) => SIGNALS.rows(L.measured.videos[id]).find((r) => r.key === key);
+  const still = [{ from: 20, to: 25 }];
+  for (const genre of ["story", "business", "explainer"]) for (const [gap, key, unit] of [["silence", "dead_share", "%"], ["opening_sound", "sound_jump", " dB"], ["still_picture", "movement", "%"]]) {
+    const r = NEXT.plan(film({ sound: BAD, still }), genre, L).research.find((x) => x.gap === gap);
+    const of = (...types) => L.videos.filter((v) => v.genre === genre && types.includes(v.type) && L.measured.videos[v.id]).map((v) => row(v.id, key).value).filter((n) => n !== null);
+    const hits = of("breakout"), others = of("normal", "flop");
+    assert.ok(hits.length >= 3 && others.length >= 3, `${genre} ${key}`);
+    assert.ok(r.numbers.includes(`Our ${hits.length} breakout`) && r.numbers.includes(`middle ${middle(hits)}${unit}`) && r.numbers.includes(`The ${others.length} normal videos and flops: middle ${middle(others)}${unit}`), r.numbers);
+    assert.match(r.numbers, /(luck|do not differ)\. Yours: /);
+    assert.equal(r.videos.length, 3);
+    for (const v of r.videos) assert.ok(v.shows.includes(row(v.id, key).show), v.shows);
+    assert.doesNotMatch(r.note + JSON.stringify(r), /no measurements|no sound or movement/);
+  }
+});
+test("the blur is an estimate next to the library, never a step or a problem", () => {
+  const p = NEXT.plan(film({ focus: { back: 100, smear: 0 } }), "story", L), [back, smear] = p.estimates;
+  assert.deepEqual([back.topic, back.value, smear.topic, smear.value], ["Soft background", 100, "Motion blur", 0]);
+  const judged = Object.values(L.measured.videos).filter((v) => v.focus && v.focus.back !== null);
+  assert.ok(judged.length > 40 && back.text.includes(`of the ${judged.length} library videos`), back.text);
+  assert.match(smear.text, /more than in 0 of/);
+  assert.ok(p.fixes.every((f) => !/blur|background/i.test(f.title)));
+  assert.ok(!p.not_measured.some((n) => n.topic.startsWith("Motion blur")) && p.not_measured.some((n) => n.topic === "If the blur looks good" && n.times[0] === 12.3));
+  for (const [focus, words] of [[null, /too small/], [{ back: null, smear: null }, /too little/], [undefined, /^Pause/]]) {
+    const q = NEXT.plan(film({ focus }), "story", L);
+    assert.deepEqual(q.estimates, []);
+    assert.match(q.not_measured.find((n) => n.topic.startsWith("Motion blur")).how, words);
+  }
 });
 test("what the numbers can't see is said, with times to look at", () => {
   const p = NEXT.plan(film(), "story", L), topic = (t) => p.not_measured.find((n) => n.topic.startsWith(t));
@@ -116,7 +143,7 @@ const use = (id, name, args) => ({ id, method: "tools/call", params: { name, arg
 test("MCP: an agent gets the same plan as the page", async () => {
   const dir = mkdtempSync(join(tmpdir(), "archender-mcp-"));
   try {
-    const v = film({ sound: BAD, still: [{ from: 20, to: 25 }] }), next = NEXT.plan(v, "story", L), file = join(dir, "r.json"), pack = join(dir, "p.json"), other = join(dir, "o.json");
+    const v = film({ sound: BAD, still: [{ from: 20, to: 25 }], focus: { back: 40, smear: null } }), next = NEXT.plan(v, "story", L), file = join(dir, "r.json"), pack = join(dir, "p.json"), other = join(dir, "o.json");
     const saved = (extra) => EXPORT.json({ kind: "check", name: "film.mp4", seconds: 40, cuts: v.cuts, genre: "story", diagnosis: REPORT.diagnose(v, "story", L), signals: SIGNALS.report(v), next, ...extra });
     writeFileSync(file, saved()); writeFileSync(pack, saved({ genre: null, pack: "Mine", next: { ...next, summary: "From the pack." } })); writeFileSync(other, '{"secret":"abc"}');
     const got = await mcp({ id: 0, method: "initialize", params: { protocolVersion: "2025-06-18" } }, { method: "notifications/initialized" }, { id: 1, method: "tools/list" },
@@ -135,4 +162,17 @@ test("MCP: an agent gets the same plan as the page", async () => {
     assert.equal(of(10).error.code, -32602);
     assert.deepEqual(of(11).result, {});
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test("research about cuts cites the library and your own cuts", () => {
+  for (const genre of ["story", "business"]) {
+    const slow = film({ cuts: [6, 18, 30], still: [] }), stats = L.measured.stats[genre], found = NEXT.plan(slow, genre, L).research.filter((r) => ["pacing", "hook_pacing"].includes(r.gap));
+    assert.ok(found.length > 0, genre);
+    for (const r of found) {
+      const s = stats[r.gap === "pacing" ? "gap" : "first_change"], tenth = (n) => Math.round(n * 10) / 10;
+      assert.ok(r.numbers.includes(`middle ${tenth(s.hits)} second`) && r.numbers.includes(`flops: middle ${tenth(s.others)} second`), r.numbers);
+      assert.ok(r.numbers.includes(r.gap === "pacing" ? "Yours: 10 seconds." : "Yours: 6 seconds."), r.numbers);
+    }
+  }
+  const none = NEXT.plan(film({ cuts: [] }), "story", L).research.find((r) => r.gap === "hook_pacing");
+  if (none) assert.match(none.numbers, /Yours: no cuts\./);
 });

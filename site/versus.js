@@ -115,7 +115,7 @@
         let fromB, typeB, labelB;
         if (fileB) { const gotB = await measure(second, WORKING[1], 0.5, 1); fromB = { ...gotB, name: second.name }; typeB = "mine"; }
         else if (pack) { fromB = pack.videos[Number(packRef.value.slice(at + 1))]; typeB = "normal"; labelB = `From “${pack.name}”`; }
-        else { const v = measured(ref), { seconds, cuts } = L.measured.videos[ref]; fromB = { name: UI.clean(v.title), seconds, cuts }; typeB = v.type; labelB = TYPE[v.type]; }
+        else { const v = measured(ref); fromB = { name: UI.clean(v.title), ...L.measured.videos[ref] }; typeB = v.type; labelB = TYPE[v.type]; }
         bar.value = 1;
         paint(result, { a: fromA, b: fromB, typeB, labelB }, useKind);
         say.textContent = "Done. The comparison is below.";
@@ -136,7 +136,7 @@
     // Sound and movement under the cuts of a side, on the same time scale.
     const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
     const lanes = (v) => { const s = v.signals, count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
-      return !s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured for library videos.")] : [
+      return !s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
         lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.`, s.sound.quiet) : ""),
         lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]; };
     const side = (tag, v, type, name, note) => UI.el("div", { className: `vsside ${type}` },

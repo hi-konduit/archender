@@ -1,7 +1,7 @@
 // Sound, movement, flags and reference packs, without a browser. The sounds are made here, so the right answer is known.
 import test from "node:test";
 import assert from "node:assert/strict";
-for (const f of ["library", "engine", "measure", "sound", "signals", "check", "packs", "report", "export"]) await import(`../site/${f}.js`);
+for (const f of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "export"]) await import(`../site/${f}.js`);
 const { SOUND, SIGNALS, MEASURE, PACKS, REPORT, CHECK, EXPORT, LIBRARY: L } = globalThis;
 
 // A 997 Hz tone. loud(t) is how high the wave goes (0 to 1) at second t.
@@ -50,11 +50,14 @@ test("every flag has its time and a tip, in order", () => {
   for (const f of flags) { assert.ok(f.title && f.text && f.fix); assert.doesNotMatch(f.title + f.text + f.fix, /viral|undefined|NaN/); }
   assert.deepEqual(SIGNALS.flags(film()), []);
   assert.deepEqual(SIGNALS.flags(film({ sound: null })).map((f) => f.kind), ["mute"]);
-  assert.equal(SIGNALS.report({ seconds: 5, cuts: [1] }), null, "a library video has only cuts");
+  assert.equal(SIGNALS.report({ seconds: 5, cuts: [1] }), null, "only cuts, such as a list typed by an agent");
+  const seen = (focus) => SIGNALS.rows({ ...film(), focus }).slice(-2).map((r) => r.show);
+  assert.deepEqual(seen({ back: 42, smear: null }), ["42% of the still parts", "Too little to judge"]);
+  assert.deepEqual([seen(null)[0], seen(undefined)[0]], ["Video too small to judge", "Not measured"]);
 });
 
 test("a pack keeps numbers only, and survives writing and reading", () => {
-  const pack = PACKS.make("  Minecraft \n SMP ", [{ ...film(), secret: "no" }, film({ name: "b.mp4", sound: null })], "2026-12-26");
+  const pack = PACKS.make("  Minecraft \n SMP ", [{ ...film(), focus: { back: 42, smear: null }, secret: "no" }, film({ name: "b.mp4", sound: null, focus: null })], "2026-12-26");
   assert.equal(pack.name, "Minecraft SMP");
   assert.equal(pack.videos[0].secret, undefined);
   assert.deepEqual(PACKS.read(PACKS.write(pack)), pack);
@@ -67,14 +70,18 @@ test("a pack needs a name and 2 to 5 videos, and a damaged file is refused", () 
   const good = JSON.parse(PACKS.write(PACKS.make("x", [film(), film()])));
   const bad = (change) => { const d = structuredClone(good); change(d); return JSON.stringify(d); };
   for (const text of ["", "{", "[]", "null", bad((d) => { d.kind = "check"; }), bad((d) => { d.videos[0].cuts = [5, 2]; }), bad((d) => { d.videos[0].cuts = ["<b>"]; }),
-    bad((d) => { d.videos[0].seconds = 9999; }), bad((d) => { d.videos[0].motion = [101]; }), bad((d) => { d.videos[1].sound.quiet = [{ from: 4, to: 3 }]; })]) assert.throws(() => PACKS.read(text), /not an ArchEnder pack/, text.slice(0, 60));
+    bad((d) => { d.videos[0].seconds = 9999; }), bad((d) => { d.videos[0].motion = [101]; }), bad((d) => { d.videos[0].focus = { back: 101, smear: 0 }; }), bad((d) => { d.videos[0].focus = {}; }), bad((d) => { d.videos[1].sound.quiet = [{ from: 4, to: 3 }]; })]) assert.throws(() => PACKS.read(text), /not an ArchEnder pack/, text.slice(0, 60));
   assert.throws(() => PACKS.read(bad((d) => { d.format = 2; })), /newer ArchEnder/);
 });
 
-test("starter packs hold real library videos with their measured cuts", () => {
+test("starter packs hold real library videos with all their measured numbers", () => {
   const packs = PACKS.starters(L);
   assert.equal(packs.length, 6);
-  for (const v of packs.flatMap((p) => p.videos)) assert.deepEqual(v.cuts, L.measured.videos[v.id].cuts);
+  for (const v of packs.flatMap((p) => p.videos)) {
+    const { seconds, cuts, motion, still, focus, sound } = v;
+    assert.deepEqual({ seconds, cuts, motion, still, focus, sound }, L.measured.videos[v.id]);
+    assert.deepEqual(PACKS.video(v), { name: v.name, ...L.measured.videos[v.id] }, "a real measurement passes the check of a pack file");
+  }
 });
 
 test("the pack is what a video is scored against, and nothing is a guess", () => {

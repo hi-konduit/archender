@@ -2,7 +2,7 @@
 // It gives the same plan as the page, from the same code. It reads numbers only: no video, no internet, no key.
 import { readFile, stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
-for (const name of ["library", "engine", "measure", "sound", "signals", "check", "packs", "report", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
+for (const name of ["library", "engine", "focus", "measure", "sound", "signals", "check", "packs", "report", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
 const { LIBRARY: L, ENGINE: E, NEXT, PACKS } = globalThis;
 const KINDS = Object.keys(E.GENRES), VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"], BIGGEST = 5_000_000; // bytes in a saved report
 
@@ -41,7 +41,7 @@ async function whatNext({ file, seconds, cuts, kind }) {
       return r.next;
     }
     bench = kind ?? r.genre ?? null;
-    raw = { name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }) };
+    raw = { name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, focus: s.focus, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }) };
   } else if (seconds === undefined || cuts === undefined) throw new Error("Give a file, or give seconds and cuts.");
   let checked;
   try { checked = PACKS.video(raw); } catch { throw new Error(file === undefined ? "seconds must be up to 180, and cuts must be times in order inside the video." : "This report is damaged."); }

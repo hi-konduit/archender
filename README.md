@@ -39,7 +39,7 @@ You also get:
 - **A hook score and a pacing score**, from 0 to 100. The hook score uses the cuts in the first 3 seconds and the moment of the first cut. The pacing score uses the time between cuts and the longest shot. A score says how fast your video is cut next to the measured breakouts, normal videos and flops of the same kind, or to the videos in your pack. It does not say how good the video is or how many views it will get.
 - **An edit timeline** with three lanes: cuts, sound and movement. Drag over any lane to move the player and see the time. Press a line to jump to that cut.
 - **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, and a picture that stays the same for more than 4 seconds. Press one to jump to it and read a tip.
-- **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes.
+- **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes. It also estimates how soft the background is and how much motion blur there is.
 - **What to research & fix next**: an ordered list of edits with times, what each edit does to your score, Shorts to study for the same gap, and what the numbers can't tell.
 - **A report** to save as Markdown or JSON. It is made on your computer.
 
@@ -50,8 +50,9 @@ You also get:
 This part of the report turns the measurements into a plan, by fixed rules and without AI.
 
 - **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture). Cutting speed comes after that, as your choice, because it did not separate the breakouts from the others in our videos. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
-- **Research**: real Shorts from the library with the numbers to look at, the kind of video that does this fastest, and words to search for.
-- **Not measured**: where viewers leave, motion blur and depth of field, whether a silence was planned, and the idea, story and captions. The plan says how to find out.
+- **Research**: real Shorts from the library with the numbers to look at, the kind of video that does this most, and words to search for. For sound and movement it gives the middle of our breakouts, the middle of the others and your own number.
+- **Estimates**: how soft your background is and how much motion blur your fast parts have, next to our library. They never become a step.
+- **Not measured**: where viewers leave, whether the blur looks good, whether a silence was planned, and the idea, story and captions. The plan says how to find out.
 
 The same plan is in the Markdown and JSON reports (`next`). **Copy this plan for an AI** copies it for a chat.
 
@@ -80,7 +81,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 3. `tools/build.py` counts the edits, compares breakouts with normal videos and flops, and writes `site/library.js`.
 4. `site/engine.js` matches a question to those counts. This part uses no AI.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
-6. `site/measure.js` finds the cuts in a video. `tools/measure.mjs` ran it on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
+6. `site/measure.js` finds the cuts and the movement in a video. `tools/measure.mjs` ran it, with the sound and the blur, on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
 7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, and `site/export.js` writes the report.
 8. `site/sound.js` decodes the sound in the browser and counts its loudness (ITU-R BS.1770) and its silent gaps. `site/signals.js` turns sound and movement into numbers, flags and tips. `site/timeline.js` draws the lanes.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
@@ -98,11 +99,11 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 15 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. On one fast boxing film with punches, lamps and white flashes it found all 43 cuts and added none; a saved copy of its pictures gave one extra. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
 - Check mine can't read some files downloaded from YouTube: the browser stops when it jumps to the middle of them. A fresh copy made with `ffmpeg` works.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
-- The library Shorts have no sound or movement numbers, because we no longer have their files. The page says "Not measured".
+- Soft background and motion blur are estimates. `site/focus.js` looks how wide the outlines are. Weak outlines, fog, smoke or a poor upload can fool it, and videos under 480 pixels wide are not judged.
 - The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.
 - Dead air means almost no sound at all. A pause in the talking with music under it is not found.
 - The plan can't see your video. It knows cuts, sound and movement only, and it does not know where viewers leave. Two videos side by side have no plan.
-- A small AI agent can still misread the plan. In our test, Claude Haiku 5.5 answered about 9 of 10 questions about four plans correctly. It made most of its mistakes with the Markdown report, so give an agent the JSON report or MCP.
+- A small AI agent can still misread the plan. In our test, Claude Haiku 5.5 read 12 Markdown reports 3 times and gave 1,155 answers about the steps, their order, times, questions, scores and research. 1,153 were right. We improved the report with this same test, so expect a little worse on new videos.
 - 2 to 5 videos show how somebody edits. They can't show why their videos get views.
 - Packs belong to one browser and one address. The web page and the program on your computer do not share them.
 - Check mine has no numbers for 1 breakout, because it could not be measured. It does not use famous videos in its claims or scores.

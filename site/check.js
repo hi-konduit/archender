@@ -18,7 +18,7 @@
 
   // The videos of one genre that were measured by the same code as yours.
   const measured = (genre, library) => library.videos.filter((v) => v.genre === genre && library.measured?.videos?.[v.id])
-    .map((v) => { const { seconds, cuts } = library.measured.videos[v.id]; return { ...v, seconds, cuts, now: globalThis.MEASURE.features({ seconds, cuts }) }; });
+    .map((v) => { const found = library.measured.videos[v.id]; return { ...v, ...found, now: globalThis.MEASURE.features(found) }; });
 
   // "The 5 breakouts here go from 1 to 3 seconds, and their middle is 2 seconds. ..."
   function beside(hits, others, show) {

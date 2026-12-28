@@ -102,7 +102,8 @@ def luck(groups):
     return sum(s >= real for s in sums) / len(sums)
 
 
-def compare(videos, feature, genres):
+def compare(videos, feature, genres, counts=False):
+    """counts: the values are numbers, also when all of them happen to be 0 or 1 (else those mean no and yes)."""
     groups = []
     for genre in genres:
         rows = [v for v in videos if v["genre"] == genre and v[feature] is not None]
@@ -113,7 +114,7 @@ def compare(videos, feature, genres):
     if not groups:
         return None
     hits, others = [sum((g[i] for g in groups), []) for i in (0, 1)]
-    middle = statistics.mean if set(hits + others) <= {0, 1} else statistics.median
+    middle = statistics.mean if not counts and set(hits + others) <= {0, 1} else statistics.median
     return {"hits": round(middle(hits), 2), "others": round(middle(others), 2), "n_hits": len(hits),
             "n_others": len(others), "luck": round(luck(groups), 3)}
 
@@ -132,12 +133,33 @@ def measured_features(found):
     }
 
 
+SIGNALS = ("loudness", "sound_jump", "dead_share", "movement", "soft_back", "smear")
+
+
+def signal_features(found):
+    """Sound, movement and sharpness: the same numbers as the rows of site/signals.js, rounded the same way."""
+    sound, focus, half = found["sound"], found["focus"], lambda n: math.floor(n + 0.5)
+    heard = sound and sound["hook"]
+    cut = {half(t * 10) + k for t in found["cuts"] for k in (-1, 0, 1)}
+    steps = [n for i, n in enumerate(found["motion"]) if i and i not in cut]
+    return {
+        "loudness": sound["lufs"] if heard else None,
+        "sound_jump": sound["hook"]["rise"] if heard else None,
+        "dead_share": half(100 * sum(q["to"] - q["from"] for q in sound["quiet"]) / found["seconds"]) if heard else None,
+        "movement": half(statistics.median(steps)) if steps else None,
+        "soft_back": focus and focus["back"],
+        "smear": focus and focus["smear"],
+    }
+
+
 def measured(videos):
-    """The cuts counted by tools/measure.mjs. Videos that could not be measured are left out."""
+    """The numbers counted by tools/measure.mjs. Videos that could not be measured are left out."""
     found = load("measured.json")
-    rows = [{"genre": v["genre"], "type": v["type"]} | measured_features(found[v["id"]]) for v in videos if v["id"] in found]
+    rows = [{"genre": v["genre"], "type": v["type"]} | measured_features(found[v["id"]]) | signal_features(found[v["id"]]) for v in videos if v["id"] in found]
     stats = {g: {f: compare(rows, f, [g]) for f in ("gap", "first_change", "longest_still", "length", "opening_cuts")} for g in GENRES}
-    return {"videos": found, "stats": stats, "tests": sum(s is not None for g in stats.values() for s in g.values())}
+    signals = {g: {f: compare(rows, f, [g], counts=True) for f in SIGNALS} for g in GENRES}
+    tests = sum(s is not None for part in (stats, signals) for g in part.values() for s in g.values())
+    return {"videos": found, "stats": stats, "signals": signals, "tests": tests}
 
 
 def main():

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 await import("../site/library.js");
-await import("../site/measure.js");
+for (const f of ["focus", "measure", "sound", "signals"]) await import(`../site/${f}.js`);
 const { findCuts, features, changed, WIDE, TALL } = globalThis.MEASURE, L = globalThis.LIBRARY;
 
 // Made-up pictures: soft blobs of random colour, different for every scene number. The scene goes on when the camera moves.
@@ -185,6 +185,15 @@ test("the library numbers come from measured videos only, with the page's own su
     assert.deepEqual([s.n_hits, s.n_others], [hits.length, others.length]);
     assert.ok(Math.abs(s.hits - middle(hits)) < 0.006 && Math.abs(s.others - middle(others)) < 0.006, `${genre} ${f}`);
     assert.ok(s.luck > 0 && s.luck <= 1);
+  }
+  const rows = (id) => Object.fromEntries(globalThis.SIGNALS.rows(videos[id]).map((r) => [r.key, r.value]));
+  for (const genre of ["story", "business", "explainer"]) for (const [f, s] of Object.entries(L.measured.signals[genre])) {
+    const of = (...types) => L.videos.filter((v) => v.genre === genre && types.includes(v.type) && videos[v.id]).map((v) => rows(v.id)[f]).filter((n) => n !== null);
+    const hits = of("breakout"), others = of("normal", "flop");
+    if (hits.length < 3 || others.length < 3) { assert.equal(s, null, `${genre} ${f}`); continue; }
+    count++;
+    assert.deepEqual([s.n_hits, s.n_others], [hits.length, others.length], `${genre} ${f}`);
+    assert.ok(Math.abs(s.hits - middle(hits)) < 0.006 && Math.abs(s.others - middle(others)) < 0.006, `${genre} ${f}`);
   }
   assert.equal(tests, count);
 });

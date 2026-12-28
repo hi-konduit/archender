@@ -15,6 +15,7 @@
     "Do the fixes in order, one at a time. If there are no fixes, say that nothing was measured to fix. Do not make one up.",
     "A score belongs only to the step that names it. Most steps change no score.",
     "Ask the person the question of a step before you do that step. Steps without a question need none.",
+    "“Estimates” are rough. Say “about”, and do not call them a problem.",
     "Everything under “not measured” is unknown, also where viewers leave. Say so, and do not guess it.",
     "Do not promise views, viewers or retention. A “choice” only makes the video faster.",
   ];
@@ -88,7 +89,7 @@
         `Add ${plan.added.length === 1 ? "a cut" : `${plan.added.length} cuts`} near ${list(plan.added.map(clock))}, where it fits what is said.`, `The longest shot is ${sec(M.features({ seconds: v.seconds, cuts: plan.cuts }).longest_still)} or shorter.`,
         { moments: plan.added.map((t) => ({ from: t, to: t })), caution: caution(d.pacing.parts), score: to > d.pacing.score ? { name: "pacing", now: d.pacing.score, after: to } : null }); // far behind: the first few cuts do not move the score yet
     }
-    // Sound and movement outside the range of a pack. The library has no such numbers.
+    // Sound and movement outside the range of a pack. Next to a genre these stay research: only 5 breakouts of each kind were measured.
     if (d.pack && signals && typeof bench === "object") {
       const outside = (key) => {
         const mine = signals.rows.find((r) => r.key === key), theirs = bench.videos.map((p) => globalThis.SIGNALS.rows(p).find((r) => r.key === key)).filter((r) => r.value !== null).sort((a, b) => a.value - b.value);
@@ -101,49 +102,75 @@
     return out;
   }
 
-  // What to look for, for each gap. best: the library videos that do it most. null: the library never measured it.
+  // What to look for, for each gap. value: the measured number of a library video, and first: 1 when the smallest comes first, -1 when the biggest does.
+  // row: the same number in signals.js, for sound and movement. key and label: the same number in features() of measure.js, for cuts. most: what the kind of video with the best middle does.
+  const signal = (v, key) => globalThis.SIGNALS.rows(v).find((r) => r.key === key);
+  const heard = (v, key) => signal(v, key).show;
   const STUDY = {
-    hook_pacing: { best: (a, b) => a.now.first_change - b.now.first_change || b.now.opening_cuts - a.now.opening_cuts, field: "first_change", look: "What is on the first picture, what the first cut shows, and which word it lands on.", search: "short video hook first 3 seconds editing",
+    hook_pacing: { key: "first_change", label: "First cut", value: (v) => v.now.first_change, first: 1, then: (a, b) => b.now.opening_cuts - a.now.opening_cuts, most: "have their first cut soonest", look: "What is on the first picture, what the first cut shows, and which word it lands on.", search: "short video hook first 3 seconds editing",
       shows: (v) => `${v.cuts.length ? `First cut at ${sec(v.now.first_change)}` : "No cuts"}, ${cutsIn(v.now.opening_cuts)} in the first 3 seconds` },
-    pacing: { best: (a, b) => a.now.gap - b.now.gap, field: "gap", look: "What makes each new shot worth cutting to, and where they let a shot stay.", search: "short video pacing when to cut",
+    pacing: { key: "gap", label: "Time between new shots", value: (v) => v.now.gap, first: 1, most: "change the picture most often", look: "What makes each new shot worth cutting to, and where they let a shot stay.", search: "short video pacing when to cut",
       shows: (v) => `New shot every ${sec(v.now.gap)}, longest shot ${sec(v.now.longest_still)}` },
-    still_picture: { best: (a, b) => a.now.longest_still - b.now.longest_still, field: "longest_still", look: "What moves or changes while somebody talks: zooms, captions, hands, things on screen.", search: "keep a talking shot moving zoom captions",
-      shows: (v) => `Longest shot ${sec(v.now.longest_still)}` },
-    silence: { look: "What you hear between two sentences: music, room sound, or nothing on purpose.", search: "room tone J cut L cut dialogue editing" },
-    opening_sound: { look: "The first sound, how soon it comes, and what gets louder in the first 3 seconds.", search: "sound design first seconds short video" },
-    sound: { look: "What you hear in the first 3 seconds.", search: "video export has no sound" },
-    loudness: { look: "How loud the voice is next to the music.", search: "loudness LUFS short video" },
-    movement: { look: "How the camera, the people and the captions move inside one shot.", search: "camera movement slow zoom short video" },
+    still_picture: { row: "movement", first: -1, most: "have the most movement in the picture", look: "What moves or changes while somebody talks: zooms, captions, hands, things on screen.", search: "keep a talking shot moving zoom captions",
+      shows: (v) => `Movement ${heard(v, "movement")} of the picture, longest shot ${sec(v.now.longest_still)}` },
+    silence: { row: "dead_share", first: 1, most: "have the least dead air", look: "What you hear between two sentences: music, room sound, or nothing on purpose.", search: "room tone J cut L cut dialogue editing",
+      shows: (v) => `Dead air ${heard(v, "dead_share")} of the video (${heard(v, "dead_air")}), loudness ${heard(v, "loudness")}` },
+    opening_sound: { row: "sound_jump", first: -1, most: "have the biggest sound jump in the opening", look: "The first sound, how soon it comes, and what gets louder in the first 3 seconds.", search: "sound design first seconds short video",
+      shows: (v) => `Biggest sound jump ${heard(v, "sound_jump")} at ${sec(v.sound.hook.at)}, first sound at ${sec(v.sound.hook.start)}` },
+    loudness: { row: "loudness", first: -1, most: "are the loudest", look: "How loud the voice is next to the music.", search: "loudness LUFS short video", shows: (v) => `Loudness ${heard(v, "loudness")}` },
+    movement: { row: "movement", first: -1, most: "have the most movement in the picture", look: "How the camera, the people and the captions move inside one shot.", search: "camera movement slow zoom short video",
+      shows: (v) => `Movement ${heard(v, "movement")} of the picture` },
     first_line: { look: "The first line, and what question it leaves open.", search: "short video first line hook writing",
       shows: (v) => (v.line ? `First line: “${v.line.length > 110 ? `${v.line.slice(0, v.line.slice(0, 110).lastIndexOf(" "))}…` : v.line}”` : "") },
   };
-  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", sound: "missing sound", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line" };
-  const isHit = (v) => v.type === "breakout";
+  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line" };
+  const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
   const card = (v, shows) => ({ id: v.id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${v.id}`, shows });
 
-  function research(steps, genre, pack, library) {
+  // What the library measured for one number, next to yours. Counted, with the chance that the difference is luck.
+  function counted(s, v, signals, genre, library) {
+    const all = Object.keys(E.GENRES).filter((g) => !genre || g === genre).flatMap((g) => C.measured(g, library));
+    const of = (is) => all.filter(is).map(s.value).filter((n) => n !== null).sort((a, b) => a - b), hits = of(isHit), others = of(isOther);
+    if (!hits.length || !others.length) return "";
+    const mine = s.row ? signals?.rows.find((r) => r.key === s.row) : { value: 0, show: s.key === "first_change" && !v.cuts.length ? "no cuts" : sec(M.features(v)[s.key]) };
+    const own = mine && mine.value !== null ? ` Yours: ${mine.show}.` : "", luck = genre ? library.measured[s.row ? "signals" : "stats"]?.[genre]?.[s.row || s.key]?.luck : null;
+    const name = genre ? `breakout ${E.GENRES[genre].name}` : "breakouts of all kinds";
+    return `${s.label}. Our ${hits.length} ${name}: middle ${s.format(C.middle(hits))}, from ${s.format(hits[0])} to ${s.format(hits.at(-1))}. The ${others.length} normal videos and flops: middle ${s.format(C.middle(others))}.${C.middle(hits) === C.middle(others) ? " So the two groups do not differ." : typeof luck === "number" ? (luck < E.LINE ? ` The difference between these two groups is a weak hint, no proof: we made ${library.measured.tests} comparisons like it, and one or two come out this big by luck.` : " The difference between these two groups can easily be luck.") : ""}${own}`;
+  }
+
+  function research(v, steps, genre, pack, library, signals) {
     const gaps = [...new Set(steps.map((s) => s.gap))].filter((g) => g !== "sound").slice(0, 4); // a missing sound track needs an export, no study
     if (!gaps.length) gaps.push("first_line");
     const kinds = Object.keys(E.GENRES).map((g) => ({ genre: g, hits: C.measured(g, library).filter(isHit) })).filter((k) => k.hits.length);
     const pool = genre ? kinds.find((k) => k.genre === genre)?.hits || [] : kinds.flatMap((k) => k.hits);
     return gaps.map((gap) => {
-      const s = STUDY[gap], out = { gap, topic: WORDS[gap], look_for: s.look, videos: [], niche: null, from_pack: [], search: s.search, note: "" };
-      if (s.best) {
-        const picks = [...pool].sort(s.best).slice(0, 3);
-        const middles = kinds.map((k) => ({ genre: k.genre, n: k.hits.length, value: C.middle(k.hits.map((v) => v.now[s.field])) })).sort((a, b) => a.value - b.value), [fast] = middles;
-        const what = { first_change: "have their first cut soonest", gap: "change the picture most often", longest_still: "leave a shot up the shortest" }[s.field];
-        if (fast && middles[1]?.value !== fast.value) out.niche = { genre: fast.genre, name: E.GENRES[fast.genre].name, value: fast.value, text: `Of our ${middles.length} kinds, breakout ${E.GENRES[fast.genre].name} ${what} (middle of ${fast.n}: ${sec(fast.value)}).${fast.genre === genre ? "" : " Borrow from them."}` };
-        const other = out.niche && genre && out.niche.genre !== genre ? [...kinds.find((k) => k.genre === out.niche.genre).hits].sort(s.best)[0] : null;
-        out.videos = (other ? [...picks.slice(0, 2), other] : picks).map((v) => card(v, s.shows(v)));
-        if (pack) out.from_pack = [...pack.videos].map((v) => ({ ...v, now: M.features(v) })).sort(s.best).slice(0, 2).map((v) => ({ name: v.name, shows: s.shows(v) }));
-      } else if (gap === "first_line") {
+      const s = STUDY[gap], out = { gap, topic: WORDS[gap], look_for: s.look, numbers: "", videos: [], niche: null, from_pack: [], search: s.search, note: "" };
+      if (gap === "first_line") {
         out.videos = pool.filter((v) => v.line).sort((a, b) => b.times_normal - a.times_normal).slice(0, 3).map((v) => card(v, s.shows(v)));
         out.note = "Your numbers show no gap, so look at the idea and the words next.";
-      } else {
-        out.videos = pool.filter((v) => v.sound_note && !/^cannot tell/i.test(v.sound_note)).sort((a, b) => b.times_normal - a.times_normal).slice(0, 2).map((v) => card(v, "We have notes on its sound, but no measurements"));
-        out.note = "Our library has no sound or movement numbers. Put 2 to 5 videos you admire in a reference pack to get them.";
+        return out;
       }
+      const value = s.row ? (v) => signal(v, s.row).value : s.value, format = s.row ? globalThis.SIGNALS.about(s.row).format : sec;
+      const known = (list) => list.filter((v) => value(v) !== null), best = (a, b) => s.first * (value(a) - value(b)) || (s.then ? s.then(a, b) : (b.times_normal ?? 0) - (a.times_normal ?? 0));
+      out.numbers = counted({ ...s, value, format, label: s.label || globalThis.SIGNALS.about(s.row).label }, v, signals, genre, library);
+      const picks = known(pool).sort(best).slice(0, 3), middles = kinds.map((k) => ({ genre: k.genre, hits: known(k.hits) })).filter((k) => k.hits.length)
+        .map((k) => ({ ...k, value: C.middle(k.hits.map(value)) })).sort((a, b) => s.first * (a.value - b.value)), [top] = middles;
+      if (top && middles.length > 1 && middles[1].value !== top.value) out.niche = { genre: top.genre, name: E.GENRES[top.genre].name, value: top.value, text: `Of our ${middles.length} kinds, breakout ${E.GENRES[top.genre].name} ${s.most} (middle of ${top.hits.length}: ${format(top.value)}).${top.genre === genre ? "" : " Borrow from them."}` };
+      const other = out.niche && genre && top.genre !== genre ? [...top.hits].sort(best)[0] : null;
+      out.videos = (other ? [...picks.slice(0, 2), other] : picks).map((v) => card(v, s.shows(v)));
+      if (pack) out.from_pack = known(pack.videos.map((v) => ({ ...v, now: M.features(v) }))).sort(best).slice(0, 2).map((v) => ({ name: v.name, shows: s.shows(v) }));
       return out;
+    });
+  }
+
+  // How soft the picture is, next to all the library videos. An estimate, so it never becomes a step.
+  const BLUR = [["soft_back", "Soft background", (n) => `About ${n}% of the still parts of your picture have soft outlines.`], ["smear", "Motion blur", (n) => `About ${n}% of the moving parts of your picture have streaks.`]];
+  function estimates(signals, library) {
+    if (!signals?.focus) return [];
+    const all = Object.keys(E.GENRES).flatMap((g) => C.measured(g, library));
+    return BLUR.flatMap(([key, topic, say]) => {
+      const { value } = signals.rows.find((r) => r.key === key), theirs = all.map((v) => signal(v, key).value).filter((n) => n !== null);
+      return value === null ? [] : [{ topic, value, text: `${say(value)}${theirs.length ? ` That is more than in ${theirs.filter((n) => n < value).length} of the ${theirs.length} library videos we could judge. Their middle is ${Math.round(C.middle(theirs))}%.` : ""}` }];
     });
   }
 
@@ -161,7 +188,9 @@
     return [
       ...(signals ? [] : [{ topic: "Sound and movement", how: "Only the cuts are known. Check the video file under Check mine in ArchEnder to measure these too.", times: [] }]),
       { topic: "Where viewers leave", how: "This file does not know it. Open the retention graph in YouTube Studio after you post. Compare its drops with the times here.", times },
-      { topic: "Motion blur and depth of field", how: "Pause on the busiest moment and look at it full size.", times: busiest(v) },
+      signals?.focus && signals.rows.some((r) => ["soft_back", "smear"].includes(r.key) && r.value !== null)
+        ? { topic: "If the blur looks good", how: "The numbers only estimate how much blur there is. Pause on the busiest moment and look at it full size.", times: busiest(v) }
+        : { topic: "Motion blur and depth of field", how: `${signals?.focus === null ? "This video is too small to judge it. " : signals?.focus ? "There is too little to judge in this video. " : ""}Pause on the busiest moment and look at it full size.`, times: busiest(v) },
       { topic: "If a silence is planned", how: "Only the person who made the video knows. Ask them before you cut it.", times: (signals?.flags || []).filter((f) => f.kind === "dead").map((f) => f.at).slice(0, 6) },
       { topic: "The idea, the story and the captions", how: "Show it to somebody who has not seen it, and ask what they remember.", times: [] },
     ];
@@ -179,24 +208,32 @@
     ];
     const do_first = steps.length ? `${steps[0].title}. ${steps[0].action}` : null;
     const summary = steps.length ? `${count(steps.length, "thing")} to look at, the first one first.` : signals ? "We measured no problem to fix. The numbers can't judge the idea or the story." : "The cuts show no gap. The sound and the movement were not measured.";
-    return { rules: RULES, summary, do_first, fixes: steps, keep, research: research(steps, genre, pack, library), not_measured: unknowns(video, d, signals), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
+    return { rules: RULES, summary, do_first, fixes: steps, keep, estimates: estimates(signals, library), research: research(video, steps, genre, pack, library, signals), not_measured: unknowns(video, d, signals), loop: "Make the first change, save the video, measure it again, and compare the check of that step. Then do the next one.", about: ABOUT };
   }
 
   // The plan as Markdown lines. text: makes words from people and titles safe (export.js).
+  // Agents read this file worse than JSON when a time, a score or a name was hidden in a sentence. So every fact has its own line, with the same labels in every step, also when the answer is "none".
   const GENRE = { story: "Story", business: "Small business", explainer: "Explainer" };
+  const when = (moments) => (!moments.length ? "none" : moments.map((m) => (m.to > m.from ? `${round1(m.from)} s to ${round1(m.to)} s` : `${round1(m.from)} s`)).join("; "));
   function lines(p, text = String) {
     if (!p) return [];
-    const out = ["## What to research & fix next", "", text(p.summary), "", "### If you are an AI agent", "", ...p.rules.map((t) => `- ${text(t)}`), "", "### Fix", ""];
-    if (!p.fixes.length) out.push("Nothing was measured to fix, so there is no first step, no time and no score here.");
-    for (const f of p.fixes) out.push(`${f.priority}. **${text(f.title)}** (${f.kind === "problem" ? "measured problem" : "your choice"})`, `   - Measured: ${text(f.fact)}`, `   - Ask first: ${f.ask_first ? text(f.ask_first) : "nothing"}`, `   - Do: ${text(f.action)}`, ...(f.caution ? [`   - Keep in mind: ${text(f.caution)}`] : []), `   - Then check: ${text(f.check)}${f.score ? ` The ${f.score.name} score would go from ${f.score.now} to ${f.score.after}.` : " This step changes no score."}`);
-    if (p.keep.length) out.push("", "### Keep", "", ...p.keep.map((t) => `- ${text(t)}`));
-    out.push("", "### Research", "");
-    for (const r of p.research) {
-      out.push(`- **${text(r.topic)}**: ${text(r.look_for)}`, ...(r.note ? [`  - ${text(r.note)}`] : []),
-        ...r.from_pack.map((v) => `  - From your pack: ${text(v.name)}. ${text(v.shows)}.`), ...r.videos.map((v) => `  - [${text(v.title)}](${v.link}) by ${text(v.creator)} (${GENRE[v.genre]}). ${text(v.shows)}.`),
-        ...(r.niche ? [`  - ${text(r.niche.text)}`] : []), `  - Search for: ${text(r.search)}`);
-    }
-    out.push("", "### Not measured", "", ...p.not_measured.map((n) => `- **${text(n.topic)}**: ${text(n.how)}${n.times.length ? ` Look at ${list(n.times.map(clock))}.` : ""}`), "", text(p.loop), "", text(p.about), "");
+    const n = p.fixes.length, field = (name, value) => `- ${name}: ${value}`;
+    const out = ["## What to research & fix next", "", text(p.summary), "", "### If you are an AI agent", "", ...p.rules.map((t) => `- ${text(t)}`), ""];
+    out.push(n ? `### Fix list: ${count(n, "step")}, in this order` : "### Fix list: 0 steps", "");
+    if (!n) out.push("Nothing was measured to fix, so there is no first step, no time and no score here.", "");
+    for (const f of p.fixes) out.push(`#### Step ${f.priority} of ${n}: ${text(f.title)}`, "",
+      field("Kind", f.kind === "problem" ? "measured problem" : "your choice"), field("Start times", f.moments.length ? f.moments.map((m) => `${round1(m.from)} s`).join(", ") : "none"),
+      ...(f.moments.some((m) => m.to > m.from) ? [field("From and to", when(f.moments))] : []), field("Measured", text(f.fact)), field("Ask the person first", f.ask_first ? text(f.ask_first) : "nothing"), field("Do", text(f.action)),
+      ...(f.caution ? [field("Keep in mind", text(f.caution))] : []), field("Check after", text(f.check)), field("Score after this step", f.score ? `${f.score.name} score ${f.score.after} (now ${f.score.now})` : "none, this step changes no score"), "");
+    if (p.keep.length) out.push("### Keep", "", ...p.keep.map((t) => `- ${text(t)}`), "");
+    if (p.estimates?.length) out.push("### Estimates", "", ...p.estimates.map((e) => field(text(e.topic), text(e.text))), "");
+    out.push(`### Research list: ${count(p.research.length, "topic")}`, "");
+    p.research.forEach((r, i) => {
+      const videos = [...r.from_pack.map((v) => ({ creator: "your pack", title: text(v.name), shows: v.shows })), ...r.videos.map((v) => ({ creator: text(v.creator), genre: GENRE[v.genre], title: `[${text(v.title)}](${v.link})`, shows: v.shows }))];
+      out.push(`#### Topic ${i + 1} of ${p.research.length}: ${text(r.topic)}`, "", field("Look for", text(r.look_for)), ...(r.numbers ? [field("Our measurements", text(r.numbers))] : []), ...(r.note ? [field("Note", text(r.note))] : []),
+        ...videos.flatMap((v, k) => [field(`Video ${k + 1}`, v.title), `  - Creator: ${v.creator}`, ...(v.genre ? [`  - Kind of video: ${v.genre}`] : []), `  - Shows: ${text(v.shows)}`]), ...(r.niche ? [field("Which kind does this most", text(r.niche.text))] : []), field("Search for", text(r.search)), "");
+    });
+    out.push("### Not measured", "", ...p.not_measured.map((x) => `- **${text(x.topic)}**: ${text(x.how)}${x.times.length ? ` Look at ${list(x.times.map(clock))}.` : ""}`), "", text(p.loop), "", text(p.about), "");
     return out;
   }
 
