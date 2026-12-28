@@ -106,5 +106,5 @@
     return own.find((p) => p.id === value) || starters(library).find((p) => p.id === value) || null;
   }
 
-  globalThis.PACKS = { LEAST, MOST, NAME, make, write, read, starters, ready, save, remove, bench, own: () => own, kept: () => kept };
+  globalThis.PACKS = { LEAST, MOST, NAME, video, make, write, read, starters, ready, save, remove, bench, own: () => own, kept: () => kept };
 })();

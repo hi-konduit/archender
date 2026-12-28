@@ -188,17 +188,19 @@
         strip({ type: "mine", changes: mine.cuts, length: mine.seconds }, longest), scale(mine.now && cuts ? `New shot every ${mine.now.gap} s` : "", `${clock(mine.seconds)} long`)));
     const ideas = el("div", {});
     const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.pack || mine.genre, L);
+    const next = globalThis.NEXT.plan({ ...video, seconds: mine.seconds, cuts: mine.cuts }, mine.missing ? null : mine.pack || mine.genre, L);
     const today = new Date(), pad = (n) => String(n).padStart(2, "0");
     const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, line: mine.line,
-      made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, claims: mine.claims, notes: mine.notes, examples: mine.examples };
+      made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, next, claims: mine.claims, notes: mine.notes, examples: mine.examples };
     box.replaceChildren(el("h2", { className: "over" }, mine.pack ? `Your edit next to “${mine.pack.name}”` : shown.length ? "Your edit next to real Shorts" : "Your edit"),
       el("p", { className: "note over" }, `Each line is a cut.${shown.length ? " All strips use the same time scale." : ""}`),
       el("div", { className: "rows" }, yours, ...shown.map((v, i) => (v.id ? row(v, longest) : PACKPAGE.row(v, longest, i)))),
       globalThis.PANEL.diagnosis(diagnosis, preview, video, signals),
+      globalThis.PANEL.next(next, box),
       el("div", { className: "card" }, el("h2", {}, "What the numbers say"), mine.missing ? el("p", {}, mine.text) : claims(mine.claims), ...mine.notes.map((t) => el("p", { className: "note" }, t))),
       el("div", { className: "card" }, el("h2", {}, "Keep this report"), el("p", {}, "The file is made on this computer. Nothing is uploaded."), globalThis.PANEL.exports(report)),
       ideas);
-    showIdeas = mine.missing || !mine.genre ? null : () => offerIdeas(ideas, mine, file);
+    showIdeas = mine.missing || !mine.genre ? null : () => offerIdeas(ideas, { ...mine, next }, file);
     showIdeas?.();
   }
 

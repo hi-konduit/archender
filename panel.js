@@ -43,6 +43,36 @@
       signals ? signalTable(el, signals, d?.pack) : "");
   }
 
+  // "What to research & fix next", from next.js: the edits in order, what is fine, what to study and what nobody can read from the numbers.
+  function next(plan, box) {
+    const { el } = globalThis.UI, { clock } = globalThis.NEXT, item = (name, ...inside) => el("p", {}, el("b", {}, `${name}: `), ...inside);
+    // A time jumps to that moment in the player above.
+    const jump = (t) => el("button", { className: "plain jump", type: "button", "aria-label": `Show ${clock(t)} in the player`, onclick: () => {
+      const player = box.querySelector(".cut-layout video");
+      if (!player) return;
+      player.pause(); player.currentTime = t; player.scrollIntoView({ block: "center" });
+    } }, clock(t));
+    const jumps = (times) => (times.length ? el("p", { className: "jumps" }, "Look at ", ...times.slice(0, 6).map(jump)) : "");
+    const say = el("p", { className: "note copy-say", role: "status" });
+    const copy = el("button", { className: "plain", type: "button", "data-copy": "next", onclick: async () => {
+      try { await navigator.clipboard.writeText(globalThis.NEXT.lines(plan).join("\n")); say.textContent = "Copied. Paste it into the chat of your AI."; }
+      catch { say.textContent = "Your browser did not allow copying. Save the report below: the plan is in it."; }
+    } }, "Copy this plan for an AI");
+    return el("section", { className: "card next" }, el("h2", {}, "What to research & fix next"), el("p", {}, plan.summary),
+      plan.fixes.length ? el("ol", { className: "fixes" }, ...plan.fixes.map((f) => el("li", { "data-gap": f.gap },
+        el("h3", {}, f.title), el("span", { className: `mark ${f.kind === "problem" ? "proven" : "guess"}` }, f.kind === "problem" ? "Measured" : "Your choice"),
+        el("p", {}, f.fact), f.ask_first ? item("Ask yourself first", f.ask_first) : "", item("Do", f.action), f.caution ? el("p", { className: "note" }, f.caution) : "",
+        item("Then check", f.check, f.score ? ` The ${f.score.name} score would go from ${f.score.now} to ${f.score.after}.` : ""), jumps(f.moments.map((m) => m.from))))) : "",
+      plan.keep.length ? el("div", { className: "part" }, el("h3", {}, "Keep this"), el("ul", {}, ...plan.keep.map((t) => el("li", {}, t)))) : "",
+      el("div", { className: "part" }, el("h3", {}, "Research this"), ...plan.research.map((r) => el("div", { className: "study", "data-gap": r.gap },
+        el("p", {}, el("b", {}, `${r.topic[0].toUpperCase()}${r.topic.slice(1)}. `), r.look_for), r.note ? el("p", { className: "note" }, r.note) : "",
+        el("ul", {}, ...r.from_pack.map((v) => el("li", {}, `${v.name}, from your pack. ${v.shows}.`)),
+          ...r.videos.map((v) => el("li", {}, el("a", { href: `#video/${v.id}` }, globalThis.UI.clean(v.title)), ` by ${v.creator}. ${v.shows}.`))),
+        r.niche ? el("p", {}, r.niche.text) : "", el("p", { className: "note" }, `Search for: ${r.search}`)))),
+      el("details", { className: "how" }, el("summary", {}, "What we can't measure"), ...plan.not_measured.map((n) => el("div", {}, item(n.topic, n.how), jumps(n.times)))),
+      el("p", { className: "note" }, plan.loop), el("p", { className: "note" }, plan.about), el("div", { className: "acts" }, copy, say));
+  }
+
   // Save buttons: the file is built here from the report and downloaded on this computer only.
   function exports(report) {
     const { el } = globalThis.UI;
@@ -68,5 +98,5 @@
       say);
   }
 
-  globalThis.PANEL = { diagnosis, exports };
+  globalThis.PANEL = { diagnosis, next, exports };
 })();
