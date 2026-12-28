@@ -1,5 +1,6 @@
-// The report of one checked video as a web page in one file: no scripts, no fonts, no pictures and nothing to load, so it opens without internet and can be sent to anyone.
-// Adds html(report) to EXPORT. The report is the same object that export.js turns into Markdown and JSON. A saved JSON report works too.
+// A report as a web page in one file: one checked video, two side by side, 2 to 5 in order (compare), or an old and a new cut (diff). There are no scripts, no fonts, no pictures and nothing to load, so it opens without internet and can be sent to anyone.
+// Adds html(report) to EXPORT. For one or two videos the report is the same object that export.js turns into Markdown and JSON. A saved JSON report works too.
+// compare: { ranking, videos } from compare.mjs. diff: { diff, videos } from diff.mjs.
 // Every word goes through esc() and every number through num(), because names, titles and saved files come from outside.
 (() => {
   const esc = (v) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "").trim()
@@ -11,8 +12,8 @@
   const KINDS = { story: "story videos", business: "small business videos", explainer: "explainers" };
   const APPS = ["tiktok", "reels", "shorts"];
 
-  const STYLE = `:root{--page:#f7f9fa;--card:#fff;--ink:#1a1c1d;--soft:#54585c;--line:#dfe3e6;--fill:#eef0f2;--red:#b71422;--pink:#ffe3e0;--deep:#7d0d17;--sound:#5a8fc7;--motion:#4ba287;--amber:#9c5a00;--sun:rgba(240,150,20,.3);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--page:#101315;--card:#1b1f22;--ink:#eef1f3;--soft:#a9b1b7;--line:#31373c;--fill:#2a3035;--red:#ff8d86;--pink:#55201f;--deep:#ffd9d5;--sound:#5c96d3;--motion:#46a586;--amber:#ffb44d;--sun:rgba(255,170,50,.32)}}
+  const STYLE = `:root{--page:#f7f9fa;--card:#fff;--ink:#1a1c1d;--soft:#54585c;--line:#dfe3e6;--fill:#eef0f2;--red:#b71422;--pink:#ffe3e0;--deep:#7d0d17;--sound:#5a8fc7;--motion:#4ba287;--amber:#9c5a00;--sun:rgba(240,150,20,.3);--mint:#d8f3e6;--leaf:#0b5a3c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#101315;--card:#1b1f22;--ink:#eef1f3;--soft:#a9b1b7;--line:#31373c;--fill:#2a3035;--red:#ff8d86;--pink:#55201f;--deep:#ffd9d5;--sound:#5c96d3;--motion:#46a586;--amber:#ffb44d;--sun:rgba(255,170,50,.32);--mint:#164434;--leaf:#c4f5df}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
 main{max-width:860px;margin:0 auto;padding:36px 20px 60px}
@@ -30,7 +31,16 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:t
 .todo{list-style:none;padding:0;counter-reset:n}.todo>li{border-top:1px solid var(--line);padding:16px 0;margin:0}.todo>li:first-child{border:0;padding-top:4px}
 .todo label{display:grid;grid-template-columns:26px 1fr;gap:12px;font-weight:700;font-size:18px;line-height:1.35;cursor:pointer}.todo input{width:24px;height:24px;margin:1px 0 0;accent-color:var(--red)}.todo .in{padding-left:38px}.todo li:has(input:checked) label{text-decoration:line-through;color:var(--soft)}
 .tag{display:inline-block;font-size:13px;font-weight:650;border-radius:99px;padding:0 10px;background:var(--pink);color:var(--deep);margin:0 6px 0 0}.tag.choice{background:var(--fill);color:var(--soft)}
-@media (max-width:620px){main{padding:24px 14px 40px}.two{grid-template-columns:1fr;gap:0}.card{padding:18px 16px;border-radius:16px}th,td{padding-right:8px;font-size:15px}.todo .in{padding-left:0}}
+.tag.good{background:var(--mint);color:var(--leaf)}.wide{max-width:1040px}
+.film{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.film:first-of-type{border:0;padding-top:0;margin-top:0}.film h3{margin:0 0 8px}.film .lane{margin-bottom:6px}.film .lane svg{height:32px}.film .lane.cuts svg{height:44px}.film .ticks{margin-top:0}.lane .past{fill:var(--card)}
+.no{display:inline-block;min-width:26px;text-align:center;border-radius:99px;background:var(--ink);color:var(--card);font-size:14px;font-weight:700;padding:1px 7px;margin-right:8px}
+.fast{font-size:13px;font-weight:650;color:var(--soft);display:block}.grid tbody td,.grid tbody td+td{font-weight:500;color:var(--ink)}.grid thead th{overflow-wrap:anywhere;min-width:44px}.grid tr.big1 td{font-size:20px;font-weight:700}
+.rhythm svg{display:block;width:100%;height:110px;background:var(--fill);border-radius:8px}.rhythm .a{fill:var(--ink)}.rhythm .b{fill:var(--sound)}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 6px 0 0}.key span{margin-right:16px}
+.change{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:8px 0}.change div{background:var(--fill);border-radius:12px;padding:10px 14px}.change small{display:block;color:var(--soft)}
+.order thead th,.order td{overflow-wrap:normal;white-space:nowrap}
+code{font-size:14px;background:var(--fill);border-radius:6px;padding:2px 6px}
+@media (max-width:620px){.many thead{display:none}.many tr{display:block;border-top:1px solid var(--line);padding:9px 0}.many tbody th{display:block;border:0;padding:0 0 4px}.many tbody td{display:inline-block;border:0;padding:0 14px 2px 0}.many tbody td::before{content:attr(data-n) " ";color:var(--soft);font-weight:700}.change{grid-template-columns:1fr;gap:6px}.change>span{display:none}
+main{padding:24px 14px 40px}.two{grid-template-columns:1fr;gap:0}.card{padding:18px 16px;border-radius:16px}th,td{padding-right:8px;font-size:15px}.todo .in{padding-left:0}}
 @media print{body{background:#fff}.card{break-inside:avoid}}`;
 
   const card = (id, title, body) => (body ? `<section class="card" id="${id}"><h2>${title}</h2>${body}</section>` : "");
@@ -43,19 +53,20 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:t
     return `<section class="card"><h2>${name}</h2><p class="soft">${about}</p><p class="big">${n} <small>out of 100</small></p><div class="bar"><i style="width:${n}%"></i></div>${list(s.parts).map((x) => `<div class="part">${esc(x.label)}<b>${esc(x.show)}</b><span class="soft">${pack ? `This pack: ${esc(x.showRange)}` : `Breakouts ${esc(x.showHits)}, others ${esc(x.showOthers)}`}. Faster than ${num(x.rank)} of 100.</span></div>`).join("")}</section>`;
   }
 
-  // Cuts, sound, movement and viewers on one time scale. The first 3 seconds and the flagged moments are shaded.
-  function strip(r, flags) {
-    const seconds = Math.max(num(r.seconds), 0.1), wide = round(seconds * 10), x = (t) => round(Math.max(0, Math.min(seconds, num(t))) * 10), cuts = list(r.cuts);
+  // Cuts, sound, movement and viewers on one time scale. The first 3 seconds and the flagged moments are shaded. longest: the length of the scale, when several videos share it.
+  function strip(r, flags, longest = 0) {
+    const own = Math.max(num(r.seconds), 0.1), seconds = Math.max(own, num(longest)), wide = round(seconds * 10), x = (t) => round(Math.max(0, Math.min(seconds, num(t))) * 10), cuts = list(r.cuts);
     const rect = (cls, from, to) => `<rect class="${cls}" x="${x(from)}" y="0" width="${round(x(to) - x(from))}" height="100"/>`, marks = flags.map((f) => rect("mark", f.at, f.to)).join("");
-    const lane = (cls, name, inside) => `<div class="lane ${cls}"><span>${name}</span><svg viewBox="0 0 ${wide} 100" preserveAspectRatio="none" role="img" aria-label="${name}">${rect("open", 0, 3)}${inside}${marks}</svg></div>`;
+    const lane = (cls, name, inside) => `<div class="lane ${cls}"><span>${name}</span><svg viewBox="0 0 ${wide} 100" preserveAspectRatio="none" role="img" aria-label="${name}">${rect("open", 0, 3)}${inside}${marks}${own < seconds ? rect("past", own, seconds) : ""}</svg></div>`;
     const curve = (cls, values, height) => `<path class="${cls}" d="M0 100${values.map((v, i) => `L${i} ${round(100 - Math.max(0, Math.min(100, height(num(v)))))}H${i + 1}`).join("")}V100Z"/>`;
     const energy = list(r.signals?.sound?.energy), motion = list(r.signals?.motion), viewers = list((r.next?.retention || r.retention)?.points), top = Math.max(100, ...viewers.map((v) => num(v.percent)));
     const thick = Math.max(0.6, wide / 420);
     return lane("cuts", `${cuts.length} cut${cuts.length === 1 ? "" : "s"}`, cuts.map((t) => `<rect class="cut" x="${round(x(t) - thick / 2)}" y="0" width="${round(thick)}" height="100"/>`).join(""))
       + (energy.length ? lane("", "Sound", curve("sound", energy, (v) => (100 * (v + 60)) / 60)) : "") + (motion.length ? lane("", "Movement", curve("motion", motion, (v) => 10 * Math.sqrt(Math.max(0, v)))) : "")
       + (viewers.length > 1 ? lane("", "Viewers still watching", `<path class="viewers" d="M${x(viewers[0].at)} 100${viewers.map((v) => `L${x(v.at)} ${round(100 - (100 * num(v.percent)) / top)}`).join("")}V100Z"/>`) : "")
-      + `<div class="ticks">${[0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${clock(seconds * k)}</span>`).join("")}</div><p class="soft">Pink is the first 3 seconds.${flags.length ? " Orange is a flagged moment." : ""}</p>`;
+      + `<div class="ticks">${[0, 0.25, 0.5, 0.75, 1].map((k) => `<span>${clock(seconds * k)}</span>`).join("")}</div>${longest ? "" : `<p class="soft">${colours(flags)}</p>`}`;
   }
+  const colours = (flags) => `Pink is the first 3 seconds.${flags.length ? " Orange is a flagged moment." : ""}`;
 
   function signals(s, pack) {
     const rows = list(s?.rows);
@@ -84,38 +95,101 @@ ${list(n.keep).length ? `<h3>Keep this</h3><ul>${list(n.keep).map((t) => `<li>${
     return `<p><b>“${esc(o.line)}”</b></p>${list(o.facts).map((t) => p(t)).join("")}${list(o.tips).length ? `<ul>${list(o.tips).map((t) => `<li><b>${esc(t.title)}.</b> ${esc(t.text)}</li>`).join("")}</ul>` : ""}${p(o.about, "soft")}`;
   }
 
-  // r: { kind: "check", … }. See checkMarkdown in export.js.
-  function html(r = {}) {
-    if (r.kind !== "check") throw new Error("Only the report of one video can be a web page.");
-    const d = r.diagnosis, pack = d?.pack, flags = list(r.signals?.flags), others = flags.filter((f) => f.kind !== "covered"), name = esc(r.name || "Your video");
-    const next = r.pack ? `next to the pack “${esc(r.pack)}”` : KINDS[r.genre] ? `next to our measured ${KINDS[r.genre]}` : "not compared with other videos";
-    const claims = list(r.claims).map((c) => `<li style="margin:10px 0"><span class="tag${c.mark === "proven" ? "" : " choice"}">${c.mark === "proven" ? "Proven" : "Guess"}</span>${esc(c.text)}</li>`).join("");
-    return `<!doctype html>
+  // The page around every report. body: finished HTML.
+  const shell = (title, head, body, foot, wide) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>ArchEnder report: ${name}</title>
+<title>ArchEnder report: ${title}</title>
 <style>${STYLE}</style>
 </head>
 <body>
-<main>
-<header><p class="brand">ArchEnder report</p><h1>${name}</h1><p class="soft">${clock(r.seconds)} long, ${next}.${r.made ? ` Made on ${esc(r.made)}.` : ""}</p></header>
-${d ? `<div class="two" id="scores">${score("Hook score", "The first 3 seconds", d.hook, pack)}${score("Pacing score", "The whole video", d.pacing, pack)}</div><div style="margin-top:14px">${p(d.meaning, "soft")}</div>` : `<section class="card" id="scores">${p("There are no scores, because this video was not compared with others.")}</section>`}
+<main${wide ? ` class="wide"` : ""}>
+<header><p class="brand">ArchEnder report</p><h1>${title}</h1><p class="soft">${head}</p></header>
+${body}
+<p class="soft" style="margin-top:22px">${foot} This file loads nothing from the internet${/<a href/.test(body) ? " and only links to YouTube" : ""}.</p>
+</main>
+</body>
+</html>
+`;
+  const made = (r) => (r.made ? ` Made on ${esc(r.made)}.` : ""), HERE = "Made on the computer of the person who checked these videos.";
+  const nextTo = (pack, genre) => (pack ? `next to the pack “${esc(pack)}”` : Object.hasOwn(KINDS, genre ?? "") ? `next to our measured ${KINDS[genre]}` : "not compared with other videos");
+  const claimList = (claims) => { const all = list(claims).map((c) => `<li style="margin:10px 0"><span class="tag${c.mark === "proven" ? "" : " choice"}">${c.mark === "proven" ? "Proven" : "Guess"}</span>${esc(c.text)}</li>`).join(""); return all && `<ul style="list-style:none;padding:0">${all}</ul>`; };
+
+  // Several videos under each other on one time scale. films: [{ tag, name, seconds, cuts, signals }]
+  function strips(films) {
+    const longest = Math.max(0.1, ...films.map((f) => num(f.seconds))), flags = films.map((f) => list(f.signals?.flags));
+    return films.map((f, i) => `<div class="film"><h3><span class="no">${f.tag}</span>${esc(f.name)} <span class="soft">${clock(f.seconds)} long</span></h3>${strip(f, flags[i], longest)}${flags[i].length ? `<p class="soft">Flagged: ${flags[i].map((x) => `${clock(x.at)} to ${clock(x.to)}, ${esc(x.title)}`).join("; ")}.</p>` : ""}</div>`).join("") + `<p class="soft" style="margin-top:14px">All videos use the same time scale. ${colours(flags.flat())}</p>`;
+  }
+  // heads: the column names. rows: [{ label, cells: finished HTML, big? }]. many: on a phone the cells go under the label, each with its number.
+  const grid = (heads, rows, many) => `<table class="grid${many ? " many" : ""}"><thead><tr><th scope="col">Measure</th>${heads.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((x) => `<tr${x.big ? ` class="big1"` : ""}><th scope="row">${esc(x.label)}</th>${x.cells.map((c, i) => `<td${many ? ` data-n="${i + 1}"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+
+  // r.versus from report.js, or a saved JSON report, which has the same parts one level higher.
+  function versusPage(r) {
+    const v = r.versus || r, a = v.a || {}, b = v.b || {}, films = [a, b].map((x, i) => ({ ...x, tag: "AB"[i], name: x.name || `Video ${"AB"[i]}` })), title = films.map((f) => esc(f.name)).join(" and ");
+    const meaning = a.diagnosis?.meaning || b.diagnosis?.meaning || r.meaning, side = (row, k) => `${esc(row[k])}${row.faster === k ? `<span class="fast">Faster</span>` : ""}`;
+    const ra = list(v.rhythm?.a), rb = list(v.rhythm?.b), n = Math.max(ra.length, rb.length), top = Math.max(1, ...ra.map(num), ...rb.map(num)), step = num(v.rhythm?.step) || 5;
+    const bar = (cls, x, count) => (num(count) > 0 ? `<rect class="${cls}" x="${x}" y="${round(100 - (92 * num(count)) / top)}" width="3" height="${round((92 * num(count)) / top)}"/>` : "");
+    const rhythm = n ? `<p class="soft">Cuts in every ${step} seconds. The highest bar is ${top}.</p><p class="key"><span><i style="background:var(--ink)"></i>A</span><span><i style="background:var(--sound)"></i>B</span></p><div class="rhythm"><svg viewBox="0 0 ${n * 10} 100" preserveAspectRatio="none" role="img" aria-label="Cuts in every ${step} seconds. A: ${ra.map(num).join(", ")}. B: ${rb.map(num).join(", ")}.">${Array.from({ length: n }, (_, i) => bar("a", i * 10 + 1.5, ra[i]) + bar("b", i * 10 + 5.5, rb[i])).join("")}</svg></div><div class="ticks" style="margin-top:4px"><span>${clock(0)}</span><span>${clock(n * step)}</span></div>` : "";
+    return shell(title, `Two videos side by side, ${nextTo(v.pack, v.genre)}.${made(r)}`, `${card("strips", "The two edits", strips(films))}
+${card("numbers", "Numbers side by side", `<p class="soft">“Faster” means more cuts in the opening or shorter waits, never better.</p>${grid(films.map((f) => `<span class="no">${f.tag}</span>${esc(f.name)}`), list(v.rows).map((x) => ({ label: x.label, big: x.key === "hook" || x.key === "pacing", cells: [side(x, "a"), side(x, "b")] })))}${p(meaning || "There are no scores, because these videos were not compared with others.", "soft")}`)}
+${card("rhythm", "Cut rhythm", rhythm)}
+${card("claims", "What the numbers say", claimList(v.claims))}`, HERE);
+  }
+
+  function comparePage(r) {
+    const c = r.ranking || {}, rows = list(c.videos), by = (name) => list(r.videos).find((v) => v.name === name) || {}, badge = (v) => `<span class="no">${num(v.place)}</span>`;
+    const films = rows.map((v) => { const film = by(v.name); return { tag: num(v.place), name: v.name, seconds: v.seconds, cuts: film.cuts, signals: film.cuts ? globalThis.SIGNALS.report(film) : null }; });
+    const time = (t) => (t === null || t === undefined ? "No cuts" : `${round(t)} s`), best = (name, x) => (x ? `<div class="part">Strongest measured ${name}<b>${list(x.names).map(esc).join(" and ")}</b><span class="soft">${esc(x.why)}</span></div>` : "");
+    const all = (label, get, big) => ({ label, big, cells: rows.map((v) => esc(get(v))) }), show = (key) => (v) => v[key]?.show ?? "", apps = [["tiktok", "TikTok"], ["reels", "Instagram Reels"], ["shorts", "YouTube Shorts"]];
+    const numbers = [all("Hook score", (v) => v.hook_score, true), all("Pacing score", (v) => v.pacing_score, true), all("First cut", (v) => time(v.first_cut)), all("Cuts in the first 3 seconds", (v) => v.opening_cuts), all("New shot every", (v) => time(v.new_shot_every)), all("Longest shot", (v) => time(v.longest_shot)), all("Number of cuts", (v) => v.cuts), all("Length", (v) => time(v.seconds)),
+      all("Loudness", show("loudness")), all("Biggest sound jump in the first 3 seconds", show("sound_jump")), all("Dead air", (v) => (v.dead_air?.value ? `${v.dead_air.show}, ${v.dead_air_share?.show}` : v.dead_air?.show)), all("Movement, share of the picture", show("movement")),
+      ...apps.map(([id, name]) => all(`Text under ${name} buttons, estimate`, (v) => (v.covered_text?.apps ? `${v.covered_text.apps[id]}%` : v.covered_text?.show))), ...[["soft_background", "Soft background, estimate"], ["motion_blur", "Motion blur, estimate"]].map(([key, label]) => all(label, (v) => (typeof v[key]?.value === "number" ? `${v[key].value}%` : v[key]?.show))), all("Measured problems", (v) => v.problems)];
+    const order = `<table class="order"><thead><tr><th scope="col">Video</th><th scope="col">Hook</th><th scope="col">Pacing</th><th scope="col">Problems</th></tr></thead><tbody>${rows.map((v) => `<tr><th scope="row">${badge(v)}${esc(v.name)}</th><td>${num(v.hook_score)}</td><td>${num(v.pacing_score)}</td><td>${num(v.problems)}</td></tr>`).join("")}</tbody></table>`;
+    const fix = (v) => { const f = v.top_fix; return `<div class="film"><h3>${badge(v)}${esc(v.name)}</h3>${f ? `<p><span class="tag${f.kind === "problem" ? "" : " choice"}">${f.kind === "problem" ? "Measured" : "Your choice"}</span><b>${esc(f.title)}</b></p>${p(f.fact)}${named("Ask yourself first", f.ask_first)}${named("Do", f.action)}` : p("Nothing was measured to fix. The numbers can't judge the idea or the story.")}</div>`; };
+    const said = rows.filter((v) => v.opening_line).map((v) => `<div class="film"><h3>${badge(v)}${esc(v.name)}</h3>${opening({ ...v.opening_line, about: "" })}</div>`).join(""), about = rows.find((v) => v.opening_line)?.opening_line.about;
+    const skipped = list(c.skipped).map((x) => `<p><b>${esc(x.file)}</b>: ${esc(x.fix ? String(x.why).slice(0, -String(x.fix).length) : x.why)}${x.fix ? `<code>${esc(x.fix)}</code>` : ""}</p>`).join("");
+    return shell(`${rows.length} videos compared`, `${rows.length} videos, next to ${esc(c.compared_with)}.${made(r)}`, `${card("order", "In order", `${order}${best("opener", c.strongest?.opener)}${best("pacing", c.strongest?.pacing)}<div style="margin-top:14px">${p(c.about, "soft")}</div>`)}
+${card("strips", "The edits", strips(films))}
+${card("next", "First fix for each video", rows.map(fix).join(""))}
+${card("numbers", "Every number", grid(rows.map((v) => `${badge(v)}${esc(v.name)}`), numbers, true))}
+${card("opening", "Opening lines", said && said + p(about, "soft"))}
+${card("skipped", "Not measured", skipped)}`, HERE, true);
+  }
+
+  const RESULTS = { fixed: ["Fixed", " good"], smaller: ["Smaller", " good"], new: ["New problem", ""], bigger: ["Bigger", ""], same: ["Still there", ""], unknown: ["Can't tell", " choice"] };
+  function diffPage(r) {
+    const d = r.diff || {}, films = [d.old, d.new].map((x, i) => ({ ...x, tag: ["Old", "New"][i], signals: r.videos?.[i] ? globalThis.SIGNALS.report(r.videos[i]) : null }));
+    const at = (m) => (list(m).length ? `<small>At ${list(m).map(span).join(", ")}</small>` : "");
+    const row = (x) => `<div class="film"><p><span class="tag${RESULTS[x.result][1]}">${RESULTS[x.result][0]}</span><b>${esc(x.label)}</b></p><div class="change"><div><small>Old</small>${esc(x.old?.show)}${at(x.old?.moments)}</div><span aria-hidden="true">→</span><div><small>New</small>${esc(x.new?.show)}${at(x.new?.moments)}</div></div>${p(x.note)}</div>`;
+    const part = (...results) => list(d.problems).filter((x) => results.includes(x.result)).map(row).join(""), f = d.next_fix;
+    return shell(`${esc(d.old?.name)} → ${esc(d.new?.name)}`, `An old cut and a new cut, next to ${esc(d.compared_with)}.${made(r)}${d.assumed_kind ? ` ${esc(d.assumed_kind)}` : ""}`, `<section class="card" id="summary"><p style="font-size:20px;font-weight:650">${esc(d.summary)}</p>${p(d.about, "soft")}</section>
+${card("improved", "What improved", part("fixed", "smaller") || p("No measured problem got smaller."))}
+${card("worse", "What got worse", part("new", "bigger") || p("No measured problem is new or bigger."))}
+${card("open", "Still open", part("same", "unknown"))}
+${card("strips", "The two cuts", strips(films))}
+${card("numbers", "Every number", `<table class="grid"><thead><tr><th scope="col">Measure</th><th scope="col">Old</th><th scope="col">New</th><th scope="col">Change</th></tr></thead><tbody>${list(d.numbers).map((x) => `<tr><th scope="row">${esc(x.label)}</th><td>${esc(x.old?.show)}</td><td>${esc(x.new?.show)}</td><td>${esc(x.show)}</td></tr>`).join("")}</tbody></table>`)}
+${card("next", "Next fix in the new cut", f ? `<p><b>${esc(f.title)}</b></p>${p(f.fact)}${named("Ask yourself first", f.ask_first)}${named("Do", f.action)}` : p("No measured problem is left. The numbers can't judge the idea or the story."))}`, HERE);
+  }
+
+  // r: { kind: "check", … }. See checkMarkdown in export.js.
+  function checkPage(r) {
+    const d = r.diagnosis, pack = d?.pack, flags = list(r.signals?.flags), others = flags.filter((f) => f.kind !== "covered");
+    return shell(esc(r.name || "Your video"), `${clock(r.seconds)} long, ${nextTo(r.pack, r.genre)}.${made(r)}`, `${d ? `<div class="two" id="scores">${score("Hook score", "The first 3 seconds", d.hook, pack)}${score("Pacing score", "The whole video", d.pacing, pack)}</div><div style="margin-top:14px">${p(d.meaning, "soft")}</div>` : `<section class="card" id="scores">${p("There are no scores, because this video was not compared with others.")}</section>`}
 ${card("next", "What to research &amp; fix next", plan(r.next))}
 ${card("strip", "Your edit", strip(r, flags))}
 ${card("flags", "Flagged moments", r.signals ? others.map(flag).join("") || p("No dead air, flat opening or long still picture found.") : "")}
 ${card("safe", "Text and the buttons of the app", safe(r))}
 ${card("signals", "Sound and movement", signals(r.signals, pack))}
 ${card("opening", "Your opening line", opening(r.next?.opening_line))}
-${card("claims", "What the numbers say", `${claims && `<ul style="list-style:none;padding:0">${claims}</ul>`}${list(r.notes).map((t) => p(t, "soft")).join("")}`)}
-<p class="soft" style="margin-top:22px">Made on the computer of the person who checked this video. This file loads nothing from the internet and only links to YouTube.</p>
-</main>
-</body>
-</html>
-`;
+${card("claims", "What the numbers say", `${claimList(r.claims)}${list(r.notes).map((t) => p(t, "soft")).join("")}`)}`, "Made on the computer of the person who checked this video.");
   }
 
-  globalThis.EXPORT.html = html;
+  const PAGES = { check: checkPage, versus: versusPage, compare: comparePage, diff: diffPage };
+  globalThis.EXPORT.html = (r = {}) => {
+    if (!Object.hasOwn(PAGES, r.kind ?? "")) throw new Error("This kind of report can't be a web page.");
+    return PAGES[r.kind](r);
+  };
 })();
