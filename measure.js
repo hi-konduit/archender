@@ -24,6 +24,15 @@
   const ENOUGH = 8; // pieces with a pattern needed to judge by them
   const GONE = 0.2; // most of those pieces that may still be in their place after a cut to a similar shot
   const HERE = 0.35; // share of them still in their place that shows it is the same shot, with somebody in another pose
+  const SCREEN = 0.45; // share of new colours that shows a new picture over half of the screen, even when the other half stays
+  const STAYS = 0.28; // how much of the room, and of its outlines, is still there when a glove leaves the picture
+  const LINED = 0.4, LINED_LATER = 0.35; // how well the outlines must match, right after a step and a moment later, when only a lamp went on or off
+  const LAMP = 0.12; // share of new colours a lamp brings at least
+  const ROOM = 0.2; // how well they still match when a punch or a jerk of the camera moved everything
+  const LOOSE = 0.45; // most of the pieces with a pattern that stay in place while such a movement goes on
+  const WHITE = 235; // mean brightness (0 to 255) of a picture that is a white flash
+  const AFTER = 8; // pictures after a flash in which the old shot may come back
+  const BACK = 0.2; // most new colours that picture may have to count as the old shot
   const BLEND = 5; // how exactly a picture must be a mix of two others to be a fade (colour difference)
   const TOGETHER = 2; // cuts this close (in tenths) are one transition, such as a flash between two shots
   const FADING = 5; // the same for a fade
@@ -105,7 +114,8 @@
   // The pair may be two of its own steps, or its last one and the next.
   const split = (line, pictures) => [0, 1, 2].some((k) => {
     const [before, one, two, after] = line.slice(k + 1, k + 5), low = Math.min(one, two);
-    return low >= SUSPECT && low - Math.max(before, after) >= ALONE && !relit(pictures[k], pictures[k + 2]);
+    return low >= SUSPECT && low - Math.max(before, after) >= ALONE && !relit(pictures[k], pictures[k + 2])
+      && (held(pictures[k], pictures[k + 2]) ?? 0) < HERE; // a glove that leaves the picture in two steps uncovers the same room
   });
 
   // How much of the colour is new, from 0 to 1. Where things are does not matter, only how much there is of each of 64 colours.
@@ -142,6 +152,24 @@
     };
     return Math.min(share(one, two), share(two, one));
   }
+
+  // How well the outlines of two pictures match, from about 0 (another shot) to 1. They must be in the same place and point the same way.
+  // Brightness and colour hardly matter, so a lamp that goes out keeps most of the match.
+  function lined(a, b) {
+    const light = (p, i) => p[i] + p[i + 1] + p[i + 2], down = WIDE * 4;
+    let match = 0, one = 0, two = 0;
+    for (let y = 1; y < TALL - 1; y++) for (let x = 1; x < WIDE - 1; x++) {
+      const i = (y * WIDE + x) * 4;
+      const ax = light(a, i + 4) - light(a, i - 4), ay = light(a, i + down) - light(a, i - down), bx = light(b, i + 4) - light(b, i - 4), by = light(b, i + down) - light(b, i - down);
+      const m = Math.hypot(ax, ay), n = Math.hypot(bx, by);
+      if (m < 20 && n < 20) continue; // plain sky or wall
+      match += (ax * bx + ay * by) / Math.sqrt(m * n || 1);
+      one += m; two += n;
+    }
+    return match / Math.sqrt(one * two || 1);
+  }
+
+  const white = (p) => p.reduce((sum, n, i) => (i % 4 === 3 ? sum : sum + n), 0) / (3 * WIDE * TALL) >= WHITE;
 
   // Which share of the pieces with a pattern is still in its place, give or take a pixel? Asked both ways, and the lower answer counts.
   // Somebody who changes pose or a caption leaves the trees, bricks and windows behind them where they were.
@@ -189,25 +217,37 @@
       const at = parts[i].indexOf(Math.max(...parts[i])), step = steps[i].slice(at, at + 2);
       const before = frames[i - 1], after = frames[i + 1] || frames[i], sides = [parts[i - 1]?.at(-1), parts[i + 1]?.[0]];
       const light = relit(...step), still = held(...step);
+      const most = parts[i][at], fresh = recoloured(...step), later = Math.max(...[0, 1, 2, 3].map((k) => (frames[i + k] ? lined(before, frames[i + k]) : 0)));
       // A cut in one step has to bring a new shot: much that is new and in other colours, or outlines in other places.
-      const one = sudden(parts[i], ...sides) && !light && (parts[i][at] + recoloured(before, after) >= NEWS
-        || ((still ?? 0) < HERE && stayed(before, after) < (quiet(i) && recoloured(before, after) >= TINT ? CALM : STAYED)));
+      // A glove that leaves the picture shows much that is new, but the room behind it stays, also a moment later.
+      const room = (still ?? 0) >= STAYS && later >= STAYS && (held(before, frames[i + 2] || after) ?? 0) >= GONE && recoloured(before, after) < SCREEN;
+      const one = sudden(parts[i], ...sides) && !light && ((parts[i][at] + recoloured(before, after) >= NEWS && !room)
+        || ((still ?? 0) < HERE && stayed(before, after) < (quiet(i) && recoloured(before, after) >= TINT ? CALM : room ? 0 : STAYED)));
       // A cut to a similar shot brings less that is new, but everything with a pattern is somewhere else.
       // This one step has to change more than the whole tenth of a second before it and after it. When the camera swings around, it does not.
       const similar = still !== null && still <= GONE && sudden(parts[i], ...sides, GLANCE) && !light
         && parts[i][at] >= Math.max(changed(frames[Math.max(0, i - 2)], before), changed(frames[i], after));
       const line = [...(parts[i - 1]?.slice(1) || [0, 0]), ...parts[i], ...(parts[i + 1]?.slice(0, 2) || [0, 0])];
-      const cut = one || similar || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]]));
+      // A lamp that goes on or off gives everything another colour, also with other shadows, but the outlines stay.
+      const lamp = most < 0.9 && fresh >= LAMP && later >= LINED_LATER && stayed(...step) >= 0.75 && lined(...step) >= LINED;
+      // A punch or a jerk of the camera: calm before, still moving after, few new colours, and part of the room is still where it was.
+      const jerk = most < 0.7 && fresh < 0.2 && most + fresh < NEWS && later >= ROOM && stayed(...step) >= 0.65 && (held(frames[Math.max(0, i - 2)], before) ?? 0) >= 0.5 && (held(frames[i], after) ?? 1) < LOOSE;
+      const cut = !lamp && !jerk && (one || similar || (closer[i] && split(line, [...steps[i], steps[i + 1]?.[1]])));
       if (!cut && !fades(frames, i)) continue;
       const last = groups.at(-1);
-      if (last && i - last.end <= (cut && last.cut ? TOGETHER : FADING)) Object.assign(last, { end: i, cut });
-      else groups.push({ start: i, end: i, cut });
+      if (last && i - last.end <= (cut && last.cut ? TOGETHER : FADING)) Object.assign(last, { end: i, cut, start: cut && !last.cut && last.shaken ? i : last.start });
+      else groups.push({ start: i, end: i, cut, shaken: lamp || jerk });
     }
-    // A flash that ends on the same shot is not a cut.
+    // A white flash on a punch: the picture goes white, and then the same colours come back, even if somebody moved.
+    const flash = ({ start, end }) => frames.slice(start - 1, end + 1).some(white) && frames.slice(end + 1, end + AFTER).some((f) => !white(f) && recoloured(frames[start - 1], f) < BACK);
+    // A very short shot between two halves of another one, such as a flashback: it stands still, shows something, and shares nothing with what is around it.
+    const insert = ({ start, end }) => end - start === TOGETHER && changed(frames[start], frames[end - 1]) <= 0.1 && held(frames[start], frames[end - 1]) !== null
+      && [frames[start - 1], frames[end]].every((f) => changed(f, frames[start]) >= 0.8 && lined(f, frames[start]) < ROOM && !relit(f, frames[start]));
+    // Any other change that ends on the same shot is not a cut.
     const same = ({ start, end }) => end > start && [0, 1, 2].some((k) => frames[end + k] && changed(frames[start - 1], frames[end + k]) < SUSPECT);
     // The first and last pictures are not shots of their own. Many videos open on one picture of the cover, or a black one.
     const inside = ({ start }) => start > TOGETHER && start < frames.length - TOGETHER;
-    return groups.filter((g) => inside(g) && !same(g)).map((g) => g.start);
+    return groups.filter(inside).flatMap((g) => (!same(g) ? (flash(g) ? [] : [g.start]) : insert(g) ? [g.start, g.end] : []));
   }
 
   // How much of the picture changes, from 0 to 100: the share of its pixels that get a clearly different colour.
