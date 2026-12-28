@@ -158,6 +158,13 @@
     return { app: "ArchEnder", format: 1, kind: "check", made, name: r.name ?? null, seconds: r.seconds ?? null, cuts: numbers(r.cuts), genre: r.genre ?? null, ...(r.pack && { pack: r.pack }), line: r.line ?? null,
       ...(r.signals && { signals: signals(r.signals) }), diagnosis: d, meaning: d?.meaning ?? null, ...(r.retention && { retention: { points: r.retention.points.map(({ at, percent }) => ({ at, percent })), assumed_start: Boolean(r.retention.assumed_start) } }), ...(r.opening && { opening: structuredClone(r.opening) }), ...(r.next && { next: structuredClone(r.next) }), claims: (r.claims || []).map((c) => ({ mark: c.mark, text: c.text })), notes: (r.notes || []).filter(Boolean), examples: examples(r.examples) };
   }
+  // Puts the report of one video together, the same way for the page and the command line. mine: from CHECK.compare. video: from signals.js or films.mjs. made: a date as text.
+  function build(mine, video, made, library) {
+    const against = mine.pack || mine.genre, said = video.opening || (mine.line && /[\p{L}\p{N}]/u.test(mine.line) ? globalThis.HOOK.read(mine.line) : null), { seconds, cuts } = mine;
+    return { kind: "check", name: video.name, seconds, cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !against, signals: globalThis.SIGNALS.report(video, mine.pack?.videos),
+      ...(video.retention && { retention: video.retention }), line: mine.line, ...(said && { opening: { times: said.times, words: said.words } }), made, diagnosis: globalThis.REPORT.diagnose({ seconds, cuts }, against, library),
+      next: globalThis.NEXT.plan({ ...video, ...(said && { opening: said }), seconds, cuts }, mine.missing ? null : against, library), claims: mine.claims, notes: mine.notes, examples: mine.examples };
+  }
   const json = (r) => `${JSON.stringify(report(r), null, 2)}\n`;
 
   // "My film.mp4" -> "archender-my-film.md". Emoji and other scripts leave nothing, and nothing left gives "archender-report".
@@ -169,5 +176,5 @@
     return `archender-${middle || "report"}.${end}`;
   }
 
-  globalThis.EXPORT = { markdown: (r = {}) => (r.kind === "versus" ? versusMarkdown(r) : checkMarkdown(r)), json, filename };
+  globalThis.EXPORT = { markdown: (r = {}) => (r.kind === "versus" ? versusMarkdown(r) : checkMarkdown(r)), json, build, filename };
 })();

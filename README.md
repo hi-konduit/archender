@@ -47,7 +47,7 @@ You also get:
 - **App buttons**, for 9:16 videos: press TikTok, Reels or Shorts next to the player to see what the app puts over your video. ArchEnder finds your captions and titles and marks the moments where they would be covered.
 - **Your opening line**: the words in it, when it ends, how many words you say in the first 3 seconds and how fast, if it leaves something open, and tips to rewrite it. Type the line, or add your subtitles or a transcript (SRT, VTT or the JSON from Whisper) to get the times.
 - **What to research & fix next**: an ordered list of edits with times, what each edit does to your score, Shorts to study for the same gap, and what the numbers can't tell.
-- **A report** to save as Markdown or JSON. It is made on your computer.
+- **A report** to save as a web page, Markdown or JSON. It is made on your computer. The web page is one file with the scores, the cut strip, the flags and a checklist. It opens on a phone and without internet, and it loads nothing.
 
 **Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack.
 
@@ -80,7 +80,7 @@ The same plan in your terminal, with or without what you say:
 node archender.mjs check my-video.mp4 --kind story --transcript my-video.srt
 ```
 
-`--line "In this town, nobody can lie."` works too, without the speed. `--json` gives JSON.
+`--line "In this town, nobody can lie."` works too, without the speed. `--json` gives JSON. `--html report.html` saves the whole report as one web page. Without a name it is called `archender-my-video.html`. It is made for one video, not for two side by side.
 
 ## Where viewers leave
 
@@ -116,7 +116,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 4. `site/engine.js` matches a question to those counts. This part uses no AI.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
 6. `site/measure.js` finds the cuts and the movement in a video. `tools/measure.mjs` ran it, with the sound and the blur, on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
-7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, and `site/export.js` writes the report.
+7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, `site/export.js` writes the report, and `site/html-report.js` makes the web page.
 8. `site/sound.js` decodes the sound in the browser and counts its loudness (ITU-R BS.1770) and its silent gaps. `site/signals.js` turns sound and movement into numbers, flags and tips. `site/timeline.js` draws the lanes.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
 10. `site/retention.js` reads the viewer numbers, finds the drops and looks up what was measured there.
@@ -134,11 +134,11 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Talking speed is known for 32 videos, and for no story videos.
 - Nobody has checked the music notes.
 - Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 15 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. On one fast boxing film with punches, lamps and white flashes it found all 43 cuts and added none; a saved copy of its pictures gave one extra. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
-- Check mine can't read some files downloaded from YouTube: the browser stops when it jumps to the middle of them. A fresh copy made with `ffmpeg` works.
+- Chromium can't decode every video: some files downloaded from YouTube, and kinds such as ProRes or AVI. ArchEnder then shows the command that makes a fresh copy: `ffmpeg -i in.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac out.mp4`.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
 - Soft background and motion blur are estimates. `site/focus.js` looks how wide the outlines are. Weak outlines, fog, smoke or a poor upload can fool it, and videos under 480 pixels wide are not judged.
 - No app says how much of a normal post it covers. The zones are our estimate from several guides that do not agree (looked up on December 28, 2026), and they change with the phone and with long captions. The striped part is what each app asks to keep free in paid ads.
-- The text finder does not read. We looked at it on 5 whole Reels and the first 12 seconds of 12 library videos. 11 of them have spoken captions: it found those of 10 and missed tiny ones in 1. It found nothing in the 3 videos without any text. It leaves out signs in the scene, and also a title that shows in only one or two shots and most handwriting. The watermark of another app counts as text. We tuned it on these same videos.
+- The text finder does not read. We looked at it on 5 whole Reels and the first 12 seconds of 12 library videos. 11 of them have spoken captions: it found those of 10 and missed tiny ones in 1. It found nothing in the 3 videos without any text. It leaves out signs in the scene, most handwriting, and a title that shows in only one or two shots. A caption that moves away for one shot is still found when it has the colour, size and thickness of your other captions and stands in the middle. A caption shorter than 0.3 seconds can be missed. The watermark of another app counts as text. We tuned it on these same videos.
 - Whether a first line leaves something open is a list of words, not understanding. The same list finds something in 9 of our 15 breakouts and 14 of 26 others, so it is no proof of views. Subtitles have times for lines, not for words, so their speed is an estimate.
 - The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.
 - Dead air means almost no sound at all. A pause in the talking with music under it is not found.

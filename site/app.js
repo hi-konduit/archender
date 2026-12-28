@@ -129,7 +129,9 @@
   const KIND = { story: "Story", business: "Small business", explainer: "Explainer" };
   const same = (v) => ({ ...v, changes: v.cuts, length: v.seconds, gap: v.now.gap, measured: true }); // the row of a library video, with the cuts counted like yours
   let showIdeas = null;
-  globalThis.UI = { el, strip, row, claims, scale, clock, clean, times, same, KIND }; // for the other files that draw a part of the page
+  // Shows an error. The command that repairs a video gets its own line, so it is easy to copy.
+  const complain = (say, err, before = "") => say.replaceChildren(`${before}${err.fix ? err.why : err.message}`, ...(err.fix ? [el("code", {}, err.fix)] : []));
+  globalThis.UI = { el, complain, strip, row, claims, scale, clock, clean, times, same, KIND }; // for the other files that draw a part of the page
 
   function showCheck() {
     show("check");
@@ -161,7 +163,7 @@
         paintCheck(result, C.compare({ seconds: video.seconds, cuts: video.cuts }, kind, typed, L), video, picked, preview);
         say.textContent = "Done. Your result is below.";
         if (location.hash === "#check") result.scrollIntoView({ block: "start" });
-      } catch (err) { say.textContent = err.message; }
+      } catch (err) { complain(say, err); }
       busy = start.disabled = input.disabled = false; bar.hidden = true;
     } }, drop, kinds, el("div", {}, el("label", { htmlFor: "line" }, "First spoken line (you can skip this)"), line), start, bar, say);
 
@@ -179,19 +181,14 @@
   }
 
   function paintCheck(box, mine, video, file, preview, ideas = el("div", {})) {
-    const signals = SIGNALS.report(video, mine.pack?.videos);
     const shown = mine.pack ? mine.pack.videos.map(PACKPAGE.asRow) : mine.examples.map(same), longest = Math.max(mine.seconds, ...shown.map((v) => v.length)), cuts = mine.cuts.length;
     const yours = el("div", { className: "card row mine" }, el("video", { src: `${preview}#t=0.1`, muted: true, playsInline: true, preload: "metadata", "aria-hidden": "true" }),
       el("span", { className: "body" },
         el("span", { className: "top" }, el("span", { className: "title" }, file.name), el("span", { className: "pill" }, "Your video")),
         el("span", { className: "meta" }, `${mine.genre ? `${KIND[mine.genre]} · ` : ""}${cuts} cut${cuts === 1 ? "" : "s"}`),
         strip({ type: "mine", changes: mine.cuts, length: mine.seconds }, longest), scale(mine.now && cuts ? `New shot every ${mine.now.gap} s` : "", `${clock(mine.seconds)} long`)));
-    const diagnosis = globalThis.REPORT.diagnose({ seconds: mine.seconds, cuts: mine.cuts }, mine.pack || mine.genre, L);
-    const said = video.opening || (mine.line && /[\p{L}\p{N}]/u.test(mine.line) ? globalThis.HOOK.read(mine.line) : null);
-    const next = globalThis.NEXT.plan({ ...video, ...(said && { opening: said }), seconds: mine.seconds, cuts: mine.cuts }, mine.missing ? null : mine.pack || mine.genre, L);
     const today = new Date(), pad = (n) => String(n).padStart(2, "0");
-    const report = { kind: "check", name: file.name, seconds: mine.seconds, cuts: mine.cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !mine.genre && !mine.pack, signals, ...(video.retention && { retention: video.retention }), line: mine.line, ...(said && { opening: { times: said.times, words: said.words } }),
-      made: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, diagnosis, next, claims: mine.claims, notes: mine.notes, examples: mine.examples };
+    const report = globalThis.EXPORT.build(mine, { ...video, name: file.name }, `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`, L), { signals, diagnosis, next } = report;
     box.replaceChildren(el("h2", { className: "over" }, mine.pack ? `Your edit next to “${mine.pack.name}”` : shown.length ? "Your edit next to real Shorts" : "Your edit"),
       el("p", { className: "note over" }, `Each line is a cut.${shown.length ? " All strips use the same time scale." : ""}`),
       el("div", { className: "rows" }, yours, ...shown.map((v, i) => (v.id ? row(v, longest) : PACKPAGE.row(v, longest, i)))),

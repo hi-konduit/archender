@@ -1,7 +1,8 @@
 // Text under the app's buttons (safe.js) and the opening line (hook.js): the counting, the plan and the saved reports.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const { open, transcript } = await import("../films.mjs"), { rank, markdown, compare } = await import("../compare.mjs"), { whatNext } = await import("../mcp.mjs");
@@ -45,6 +46,22 @@ test("text that stays or keeps its height counts, a sign in one shot does not", 
   assert.deepEqual(SAFE.film(times.filter((t) => t > 3 && t < 6).map((t) => look(t, 300, 40, 90)), cuts, 10.8), []);
   // Letters that jump around.
   assert.deepEqual(SAFE.film(times.map((t, i) => look(t, 100 + (i * 97) % 500, 20 + (i * 53) % 150, 200)), cuts, 10.8), []);
+});
+
+test("a short caption that moves for one shot is found by its looks, and a sign that looks different is not", () => {
+  const letters = { y0: 380, y1: 400, tall: 20, base: 400, level: 0.9, edge: 200, light: true, letters: 6, thick: 5, fill: 0.5, color: [250, 250, 250] };
+  const low = { ...letters, y0: 527, y1: 547, base: 547, x0: 130, x1: 230 };
+  const all = (extra) => SAFE.film(Array.from({ length: 40 }, (_, i) => ({ at: Math.round(i * 3) / 10, lines: [i === 20 ? { ...low, ...extra } : { ...letters, x0: 150 - 12 * (i % 7), x1: 210 + 12 * (i % 7) }] })), [6, 6.2], 12), moved = (extra) => all(extra).filter((r) => r.bottom > 80);
+  assert.deepEqual(moved().map((r) => [r.from, r.to]), [[6, 6.2]], "one look is enough, and the cuts say when it came and went");
+  for (const [why, extra] of Object.entries({ colour: { color: [250, 200, 40] }, size: { y0: 510, tall: 37 }, side: { x0: 20, x1: 120 }, thickness: { thick: 9 }, soft: { edge: 110 }, dark: { light: false } })) assert.deepEqual(moved(extra), [], why);
+});
+
+test("three finished films: the low captions of one are found, the other two stay free", () => {
+  const films = JSON.parse(gunzipSync(readFileSync(new URL("captions.json.gz", import.meta.url)))), of = ({ looks, cuts, seconds }) => SAFE.check(SAFE.film(looks, cuts, seconds));
+  const moves = of(films.moves), on = (t) => moves.moments.some((m) => m.from <= t && m.to > t);
+  for (const t of [1.4, 1.8, 40.6, 42.5]) assert.ok(on(t), `${t}: ${JSON.stringify(moves.moments)}`);
+  assert.ok(![0.5, 5, 20, 35, 39.5].some(on));
+  for (const name of ["lava", "loudest"]) assert.deepEqual([of(films[name]).worst, of(films[name]).moments], [0, []], name);
 });
 
 test("each app gets its own share, moments are merged, and free text is free", () => {

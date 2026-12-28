@@ -7,7 +7,7 @@ import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync } from 
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export"]) await import(new URL(`site/${name}.js`, import.meta.url));
+for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export", "html-report"]) await import(new URL(`site/${name}.js`, import.meta.url));
 
 const CODE = ["focus.js", "safe.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"], BIGGEST = 5_000_000; // bytes in a saved report
@@ -30,12 +30,12 @@ async function inPage(base) {
       const file = await (await fetch(`${base}/film/${i}`)).blob();
       const seen = await globalThis.MEASURE.file(file, (part) => { if (Date.now() - told > 1000) { told = Date.now(); post("progress", { i: Number(i), part }); } });
       await post("result", { i: Number(i), video: { ...seen, sound: await globalThis.SOUND.file(file, seen.seconds) } });
-    } catch (e) { await post("result", { i: Number(i), error: e.message }); }
+    } catch (e) { await post("result", { i: Number(i), error: e.message, why: e.fix && e.why }); }
   }
   await post("end", {});
 }
 
-// paths: the videos that are not in the cache. Gives one { video } or { error } for each.
+// paths: the videos that are not in the cache. Gives one { video } or { error, fix? } for each. fix: the ffmpeg command for a video that the browser can't decode.
 async function browse(paths, onProgress) {
   const chromium = BROWSERS.find((p) => p && existsSync(p));
   if (!chromium) throw new Error("Measuring a video needs Chrome or Chromium on this computer. Set CHROMIUM to its path.");
@@ -59,7 +59,7 @@ async function browse(paths, onProgress) {
       res.end();
       const said = JSON.parse(body);
       if (path === "progress") onProgress(said.i, said.part);
-      if (path === "result") { out[said.i] = said.error ? { error: said.error } : { video: said.video }; onProgress(said.i, 1); }
+      if (path === "result") { out[said.i] = said.error ? (said.why ? { error: globalThis.MEASURE.problem(said.why, paths[said.i]).message, fix: globalThis.MEASURE.command(paths[said.i]) } : { error: said.error }) : { video: said.video }; if (!said.error) onProgress(said.i, 1); }
       if (path === "end") finish();
     } catch { res.destroy(); }
   });
@@ -128,7 +128,7 @@ export async function open(paths, onProgress = () => {}) {
     if (!todo.length) return;
     const found = await browse(todo.map((t) => t.path), (k, part) => onProgress(todo[k].i, part));
     for (const [k, { i, path, cache }] of todo.entries()) {
-      if (found[k].error) { out[i] = { error: found[k].error }; continue; }
+      if (found[k].error) { out[i] = found[k]; continue; }
       const { seconds, cuts, motion, still, focus, safe, sound } = found[k].video, video = { name: basename(path), seconds, cuts, motion, still, focus, safe, sound };
       try { out[i] = { video: clean(video) }; } catch { out[i] = { error: "I can't measure this video." }; continue; }
       try { await mkdir(CACHE, { recursive: true }); await writeFile(`${cache}.${process.pid}`, JSON.stringify(video)); await rename(`${cache}.${process.pid}`, cache); } catch { /* it only has to be measured again */ }

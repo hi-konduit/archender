@@ -77,6 +77,15 @@
     return new Set(row.map((m) => m.at)).size >= 8 && texts(row, 1) >= 5;
   };
 
+  // A caption that moves out of the way for one shot stands at a height of its own, so its place says nothing. Its looks do: the same colour, size and
+  // thickness as many captions we already know, with sharp edges, and in the middle of the picture like them. A sign in the scene hardly ever has all of that.
+  const twin = (a, b) => a.light === b.light && Math.abs(a.tall - b.tall) <= 0.3 * Math.min(a.tall, b.tall) && Math.abs(a.thick - b.thick) <= 0.3 * Math.min(a.thick, b.thick) && Math.abs(a.edge - b.edge) <= 0.25 * b.edge && Math.hypot(...a.color.map((n, k) => n - b.color[k])) <= 30;
+  const centred = (all, l) => { const row = all.filter((m) => m.at === l.at && m.light === l.light && Math.abs(m.base - l.base) <= 4); return Math.abs(Math.min(...row.map((m) => m.x0)) + Math.max(...row.map((m) => m.x1)) - WIDE) <= 0.12 * WIDE; };
+  const styled = (all, known, l) => {
+    const row = known.filter((m) => twin(l, m));
+    return new Set(row.map((m) => m.at)).size >= 8 && texts(row, 1) >= 5 && centred(all, l);
+  };
+
   // looks: [{ at, lines }], in order. Gives the text that stays: { from, to, left, right, top, bottom }, places in percent of the picture.
   function film(looks, cuts, seconds) {
     const shot = (t) => cuts.filter((c) => c <= t + 0.05).length, all = looks.flatMap(({ at, lines }) => lines.filter((l) => l.level >= 0.6 && l.edge >= 60).map((l) => ({ ...l, at, shot: shot(at) })));
@@ -85,12 +94,15 @@
       const same = all.filter((m) => like(l, m)), still = same.filter((m) => steady.has(m));
       return (still.length >= 4 && (new Set(same.map((m) => m.shot)).size >= Math.min(3, cuts.length + 1) || texts(still, 2) >= 3)) || (strong(l) && lined(all, l));
     });
+    const known = kept.filter(strong), sure = new Set(kept), found = all.filter((l) => sure.has(l) || (strong(l) && styled(all, known, l)));
     const out = [], gap = looks.length > 1 ? looks[1].at - looks[0].at : seconds;
-    for (const l of kept) {
+    for (const l of found) {
       const last = out.findLast((s) => l.at - s.last <= NEAR && like(s.line, l) && Math.abs(s.line.x0 - l.x0) <= 8 && Math.abs(s.line.x1 - l.x1) <= 8 && s.last !== l.at);
       if (last) last.last = l.at; else out.push({ line: l, from: l.at, last: l.at });
     }
-    return out.map(({ line, from, last }) => ({ from: Math.round(from * 10) / 10, to: Math.round(Math.min(seconds, last + gap) * 10) / 10, left: pct(line.x0, WIDE), right: pct(line.x1, WIDE), top: pct(line.y0, TALL), bottom: pct(line.y1, TALL) }));
+    // A look every few tenths can't say when a caption came or went. If there is a cut in between, it was that moment.
+    const starts = (t) => cuts.findLast((c) => c > t - gap && c <= t) ?? t, ends = (t) => cuts.find((c) => c > t && c < t + gap) ?? Math.min(seconds, t + gap);
+    return out.map(({ line, from, last }) => ({ from: Math.round(starts(from) * 10) / 10, to: Math.round(ends(last) * 10) / 10, left: pct(line.x0, WIDE), right: pct(line.x1, WIDE), top: pct(line.y0, TALL), bottom: pct(line.y1, TALL) }));
   }
 
   // Where each app puts its own things, in percent of a 9:16 picture. zones: a normal post. No app publishes those numbers, so they are our estimate from
@@ -132,6 +144,6 @@
   const FREE = { top: Math.max(...IDS.map((id) => APPS[id].zones[0].bottom)), bottom: Math.min(...IDS.map((id) => APPS[id].zones[1].top)), right: Math.min(...IDS.map((id) => APPS[id].zones[2].left)) };
   const isTall = (width, height) => Math.abs(width / height - 9 / 16) <= 0.02;
 
-  const NOTE = "ArchEnder finds rows of letters that stay in one place, such as captions and titles. It does not read them, and it can miss very small, handwritten or see-through text and words of one or two letters. Signs inside the scene are left out, and so is a title that shows in only one or two shots. No app publishes how much of a normal post it covers, so the zones are our estimate. They change with the phone and with long captions.";
+  const NOTE = "ArchEnder finds rows of letters that stay in one place, such as captions and titles. It does not read them, and it can miss very small, handwritten or see-through text and words of one or two letters. Signs inside the scene are left out, and so is a title that shows in only one or two shots, unless it looks just like your captions. No app publishes how much of a normal post it covers, so the zones are our estimate. They change with the phone and with long captions.";
   globalThis.SAFE = { WIDE, TALL, EVERY, APPS, FREE, NOTE, lines, film, check, covered, isTall };
 })();

@@ -1,7 +1,8 @@
 // Puts 2 to 5 of your own videos in order, by what was measured. Used by "archender compare" and by the MCP tool compare_videos.
+import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { open, transcript } from "./films.mjs";
-const { LIBRARY: L, ENGINE: E, NEXT, PACKS, REPORT, SIGNALS, CHECK } = globalThis;
+const { LIBRARY: L, ENGINE: E, NEXT, PACKS, REPORT, SIGNALS, CHECK, EXPORT } = globalThis;
 export const KINDS = Object.keys(E.GENRES);
 const round1 = (n) => Math.round(n * 10) / 10, sec = (n) => `${round1(n)} second${round1(n) === 1 ? "" : "s"}`;
 const ABOUT = "The order is the middle of the hook score and the pacing score. With the same middle, fewer measured problems comes first, and then the bigger sound jump. A score says how fast a video is cut, not how good it is. Nothing here predicts views. Soft background, motion blur and text under app buttons are estimates.";
@@ -46,7 +47,7 @@ export async function compare(files, kind = null, onProgress, transcripts = []) 
   const said = await Promise.all(transcripts.map((t) => (t ? transcript(t) : null))); // before the slow part, so a wrong file stops at once
   const found = await open(files, onProgress);
   said.forEach((opening, i) => { if (opening && found[i].video) found[i].video.opening = opening; });
-  const good = found.filter((f) => f.video), skipped = found.flatMap((f, i) => (f.error ? [{ file: files[i], why: f.error }] : []));
+  const good = found.filter((f) => f.video), skipped = found.flatMap((f, i) => (f.error ? [{ file: files[i], why: f.error, ...(f.fix && { fix: f.fix }) }] : []));
   if (good.length < PACKS.LEAST) throw new Error(`There are not enough videos to compare. ${skipped.map((s) => `${s.file}: ${s.why}`).join(" ")}`);
   return { ...rank(good.map((f) => f.video), kind), skipped };
 }
@@ -67,7 +68,7 @@ export function markdown(c) {
     ...(c.videos.some((v) => v.opening_line) ? ["## Opening lines", "", "| Video | First line | Words | Ends at | Words in the first 3 seconds | Speed there | Leaves something open (word list) |", `|${" --- |".repeat(7)}`,
       ...c.videos.filter((v) => v.opening_line).map(({ name, opening_line: o }) => `| ${[cell(name), cell(o.line), o.words, o.ends === null ? `about ${o.estimated_seconds} s` : `${time(o.ends)}${o.times === "line" ? " (estimate)" : ""}`, o.words_in_opening ?? "unknown", o.pace ? `${o.pace.words_per_minute} words a minute` : "unknown", o.opens ? cell(`${o.opens.words}${o.opens.at === null ? "" : `, at ${time(o.opens.at)}`}`) : "nothing found"].join(" | ")} |`), "",
       ...c.videos.filter((v) => v.opening_line?.tips.length).flatMap(({ name, opening_line: o }) => [`**${cell(name)}**`, "", ...o.tips.map((t) => `- ${t.title}: ${cell(t.text)}`), ""]), c.videos.find((v) => v.opening_line).opening_line.about.replace(/^Your transcript has times for lines.*?estimate\. /, ""), ""] : []),
-    ...(c.skipped.length ? ["## Not measured", "", ...c.skipped.map((s) => `- ${cell(s.file)}: ${s.why}`), ""] : []), c.about, ""].join("\n");
+    ...(c.skipped.length ? ["## Not measured", "", ...c.skipped.map((s) => `- ${cell(s.file)}: ${s.fix ? `${s.why.slice(0, -s.fix.length)}\`${s.fix}\`` : s.why}`), ""] : []), c.about, ""].join("\n");
 }
 
 const USAGE = `Usage: archender compare VIDEO VIDEO [VIDEO..] [--kind ${KINDS.join("|")}] [--transcript FILE..] [--json]
@@ -93,14 +94,15 @@ export async function command(args) {
   } catch (e) { console.error(e.message); return 1; }
 }
 
-const CHECK_USAGE = `Usage: archender check VIDEO [--kind ${KINDS.join("|")}] [--line "FIRST SPOKEN LINE"] [--transcript FILE] [--json]
-Says what to research and fix next in one video, with the text under app buttons and the opening line. The transcript can be SRT, VTT, the JSON from Whisper, or plain text.`;
+const CHECK_USAGE = `Usage: archender check VIDEO [--kind ${KINDS.join("|")}] [--line "FIRST SPOKEN LINE"] [--transcript FILE] [--json] [--html [FILE.html]]
+Says what to research and fix next in one video, with the text under app buttons and the opening line. The transcript can be SRT, VTT, the JSON from Whisper, or plain text. --html saves the whole report as one web page that works without internet.`;
 // The same plan as on the page and in the MCP tool what_next.
 export async function checkCommand(args) {
   const files = [], ask = {};
-  let json = false;
+  let json = false, html = null;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--json") json = true;
+    else if (args[i] === "--html") html = /\.html?$/i.test(args[i + 1] ?? "") ? args[++i] : "";
     else if (["--kind", "--line", "--transcript"].includes(args[i])) ask[args[i].slice(2)] = args[++i] ?? "";
     else if (args[i] === "--help" || args[i] === "-h") { console.log(CHECK_USAGE); return 0; }
     else if (args[i].startsWith("--")) { console.error(`Unknown option: ${args[i]}\n${CHECK_USAGE}`); return 1; }
@@ -108,9 +110,16 @@ export async function checkCommand(args) {
   }
   if (files.length !== 1) { console.error(CHECK_USAGE); return 1; }
   try {
-    const { whatNext } = await import("./mcp.mjs");
+    const { study } = await import("./mcp.mjs");
     let told = -1;
-    const plan = await whatNext({ file: files[0], ...ask }, (_, part) => { const p = Math.floor(part * 4) * 25; if (p !== told) { told = p; console.error(`${files[0]}: ${p}%`); } });
+    const { video, kind, saved, plan } = await study({ file: files[0], ...ask }, (_, part) => { const p = Math.floor(part * 4) * 25; if (p !== told) { told = p; console.error(`${files[0]}: ${p}%`); } });
+    if (html !== null) {
+      const day = new Date(), pad = (n) => String(n).padStart(2, "0"), path = html || EXPORT.filename(video.name, "html");
+      const report = saved?.pack && !kind ? saved : EXPORT.build(CHECK.compare({ seconds: video.seconds, cuts: video.cuts }, kind, ask.line ?? saved?.line ?? "", L), video, `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`, L);
+      await writeFile(path, EXPORT.html(report));
+      console.error(`Saved the report: ${path}`);
+      if (!json) return 0;
+    }
     process.stdout.write(json ? `${JSON.stringify(plan, null, 2)}\n` : `# ArchEnder: ${cell(basename(files[0]))}\n\n${NEXT.lines(plan, cell).join("\n")}\n`);
     return 0;
   } catch (e) { console.error(e.message); return 1; }

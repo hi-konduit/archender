@@ -30,18 +30,19 @@ const TOOLS = [
 
 const video = (id) => { const v = L.videos.find((x) => x.id === id); return { id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${id}` }; };
 
-export async function whatNext({ file, seconds, cuts, kind, retention, line, transcript }, progress) {
+// Everything behind the plan: the measured video, what it was compared with, the saved report it came from, and the plan.
+export async function study({ file, seconds, cuts, kind, retention, line, transcript }, progress) {
   if (kind !== undefined && !KINDS.includes(kind)) throw new Error(`kind must be one of: ${KINDS.join(", ")}.`);
   const opening = transcript !== undefined ? await readTranscript(transcript) : typeof line === "string" && line.trim() ? HOOK.read(line.slice(0, 300)) : null;
-  let video, bench = kind ?? null, viewers = null;
+  let video, saved = null, bench = kind ?? null, viewers = null;
   if (file !== undefined) {
     const [found] = await open([String(file)], progress), r = found.report;
     if (found.error) throw new Error(found.error);
-    video = found.video;
+    video = found.video; saved = r ?? null;
     if (r?.pack && !kind) { // the pack is not in the report, so its plan can't be made again
       if (retention !== undefined || opening) throw new Error("This report was compared with a reference pack, which is not in the file. Give a kind too, or add this in ArchEnder under Check mine.");
       if (!r.next) throw new Error("This report was made with a reference pack by an older ArchEnder. Check the video again and save a new report.");
-      return r.next;
+      return { video, kind: null, saved, plan: r.next };
     }
     bench = kind ?? r?.genre ?? null;
     if (bench && !KINDS.includes(bench)) throw new Error("This report is damaged.");
@@ -52,8 +53,10 @@ export async function whatNext({ file, seconds, cuts, kind, retention, line, tra
     video.cuts = video.cuts.filter((t) => t > 0 && t < video.seconds);
   }
   if (retention !== undefined) viewers = RETENTION.parse(retention, video.seconds);
-  return NEXT.plan({ ...video, ...(opening && { opening }), ...(viewers && { retention: viewers }) }, bench, L);
+  video = { ...video, ...(opening && { opening }), ...(viewers && { retention: viewers }) };
+  return { video, kind: bench, saved, plan: NEXT.plan(video, bench, L) };
 }
+export const whatNext = async (ask, progress) => (await study(ask, progress)).plan;
 
 function askLibrary({ question }) {
   if (typeof question !== "string" || !question.trim() || question.length > 500) throw new Error("Give a question of up to 500 characters.");
@@ -79,7 +82,7 @@ async function call({ name, arguments: args, _meta }) {
 }
 
 async function answer({ method, params = {} }) {
-  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.2.0" },
+  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.3.0" },
     instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call it again with the new version. Use compare_videos to choose between videos. It counts speed, sound, movement, words and where captions sit. It cannot judge the idea, and it never predicts views." };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };

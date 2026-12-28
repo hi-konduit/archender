@@ -135,8 +135,8 @@
       const name = report.kind === "versus"
         ? `${report.versus?.a?.name || "Video A"} vs ${report.versus?.b?.name || "Video B"}`
         : report.name;
-      const file = E.filename(name, ext), text = ext === "json" ? E.json(report) : E.markdown(report);
-      const url = URL.createObjectURL(new Blob([text], { type: ext === "json" ? "application/json" : "text/markdown" }));
+      const file = E.filename(name, ext), text = ext === "json" ? E.json(report) : ext === "html" ? E.html(report) : E.markdown(report);
+      const url = URL.createObjectURL(new Blob([text], { type: { json: "application/json", html: "text/html" }[ext] || "text/markdown" }));
       const link = el("a", { href: url, download: file });
       link.style.display = "none";
       document.body.append(link);
@@ -146,6 +146,7 @@
       say.textContent = `Saved ${file}.`;
     }
     return el("div", { className: "acts" },
+      report.kind === "check" ? el("button", { className: "plain", type: "button", "data-export": "html", onclick: () => save("html") }, "Save as web page") : "",
       el("button", { className: "plain", type: "button", "data-export": "md", onclick: () => save("md") }, "Save as Markdown"),
       el("button", { className: "plain", type: "button", "data-export": "json", onclick: () => save("json") }, "Save as JSON"),
       say);
