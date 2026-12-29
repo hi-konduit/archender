@@ -82,6 +82,14 @@
         globalThis.SIGNALS.move(under), `No covered text is flagged. In ArchEnder, switch the ${hit[0].name} zones on over the video to see it.`, { moments: covered.map(span), ask_first: `Will you post this on ${hit.length > 1 ? `${hit.slice(0, -1).map((a) => a.name).join(", ")} or ${hit.at(-1).name}` : hit[0].name}?`,
           caution: `No app says how much of a normal post it covers. We left ${Math.round(S.FREE.top)}% free at the top, ${Math.round(100 - S.FREE.bottom)}% at the bottom and ${Math.round(100 - S.FREE.right)}% at the right. Check it once on your own phone.` });
     }
+    const same = of("framing");
+    if (same.length) {
+      const change = same.flatMap((f) => globalThis.FRAMING.starts({ from: f.at, to: f.to }, v.cuts)), longest = Math.max(...signals.framing.runs.map((r) => r.shots)), named = change.slice(0, MOMENTS);
+      add("same_framing", "choice", same.length === 1 ? `Change the framing in a row of ${longest} shots` : `Change the framing in ${count(same.length, "row")} of shots`,
+        `${same.length === 1 ? `${longest} shots in a row keep almost the same camera view, from ${clock(same[0].at)} to ${clock(same[0].to)}.` : `The camera view stays almost the same for 3 or more shots in a row at ${at(same)}. The longest row is ${longest} shots.`} This is an estimate.`,
+        `Give the ${change.length === 1 ? "shot that starts" : "shots that start"} at ${list(named.map(clock))}${change.length > named.length ? `, and every third shot after that,` : ""} another view: closer, wider or from another angle.`, "No row of 3 or more shots with the same framing is flagged.",
+        { moments: same.map(span), ask_first: "Is the same view on purpose, such as in a tutorial or for a person who talks to the camera?", caution: "Two famous creators in our library repeat a framing like this too. We did not test whether more variety gets more views." });
+    }
     if (hook?.tips.length) add("first_line", "choice", hook.tips.length === 1 ? hook.tips[0].title : "Rewrite the first line", hook.facts.join(" "), hook.tips.map((t) => (hook.tips.length === 1 ? t.text : `${t.title}: ${t.text}`)).join(" "), "Read the new line out loud. A friend should want to know what comes next.",
       { moments: hook.ends === null ? [] : [{ from: Math.min(hook.starts, v.seconds), to: Math.min(hook.ends, v.seconds) }], caution: "This is ordinary writing advice from a list of words. We did not test whether it gets more views." });
 
@@ -171,12 +179,14 @@
       shows: (v) => `Movement ${heard(v, "movement")} of the picture` },
     covered_text: { row: "covered", first: 1, most: "keep their text clear", look: "How high the captions sit, and what is still readable under the buttons in the app itself.", search: "safe zone captions Reels TikTok Shorts",
       shows: (v) => `Text under app buttons ${heard(v, "covered")}` },
+    same_framing: { row: "framing", first: 1, most: "change the framing most often", look: "How the size and the angle change at a cut: wide, close, from above, from the side.", search: "shot variety wide medium close up editing", none: "We did not measure the framing of the library videos, because we no longer have the files. Look at a few Shorts you like and write down the view of each shot.",
+      shows: (v) => `The same framing after ${heard(v, "framing")}` },
     talking_pause: { key: "pause", label: "Longest pause between two words, from YouTube's captions", value: (v) => v.pause ?? null, mine: (v) => globalThis.HOOK.stops(v.opening, v.seconds)?.longest, first: 1, most: "have the shortest pauses", look: "What you see while nobody talks: a face, a move, a new picture, or nothing.", search: "cut pauses talking video jump cut",
       shows: (v) => `Longest pause ${sec(v.pause)}${v.pause_at === undefined || v.pause_at === null ? "" : ` at ${clock(v.pause_at)}`}` },
     first_line: { look: "The first line, and what question it leaves open.", search: "short video first line hook writing",
       shows: (v) => (v.line ? `First line: “${v.line.length > 110 ? `${v.line.slice(0, v.line.slice(0, 110).lastIndexOf(" "))}…` : v.line}”` : "") },
   };
-  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", talking_pause: "pauses in the talking", covered_text: "where the captions sit" };
+  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", talking_pause: "pauses in the talking", covered_text: "where the captions sit", same_framing: "how the view changes at a cut" };
   const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
   const card = (v, shows) => ({ id: v.id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${v.id}`, shows });
 
@@ -211,6 +221,7 @@
       if (top && middles.length > 1 && middles[1].value !== top.value) out.niche = { genre: top.genre, name: E.GENRES[top.genre].name, value: top.value, text: `Of our ${middles.length} kinds, breakout ${E.GENRES[top.genre].name} ${s.most} (middle of ${top.hits.length}: ${format(top.value)}).${top.genre === genre ? "" : " Borrow from them."}` };
       const other = out.niche && genre && top.genre !== genre ? [...top.hits].sort(best)[0] : null;
       out.videos = (other ? [...picks.slice(0, 2), other] : picks).map((v) => card(v, s.shows(v)));
+      if (!picks.length && s.none) out.note = s.none;
       if (pack) out.from_pack = known(pack.videos.map((v) => ({ ...v, now: M.features(v) }))).sort(best).slice(0, 2).map((v) => ({ name: v.name, shows: s.shows(v) }));
       return out;
     });
@@ -265,6 +276,7 @@
       ...(globalThis.HOOK.stops(video.opening, video.seconds)?.long.length === 0 ? [`The talking never stops for ${globalThis.HOOK.LONG} seconds or more.`] : []),
       ...(clear(video) ? ["The text stays clear of the buttons of TikTok, Reels and Shorts, by our estimate."] : []),
       ...(signals?.motion.length && !signals.still.length ? ["The picture never stays still for over 4 seconds."] : []),
+      ...(video.framing && video.cuts.length > 1 && !video.framing.runs.length ? ["We found no 3 shots in a row with the same framing."] : []),
     ];
     const do_first = steps.length ? `${steps[0].title}. ${steps[0].action}` : null;
     const summary = steps.length ? `${count(steps.length, "thing")} to look at, the first one first.` : signals ? "We measured no problem to fix. The numbers can't judge the idea or the story." : "The cuts show no gap. The sound and the movement were not measured.";

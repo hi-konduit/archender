@@ -33,6 +33,7 @@
   // How a number changed. least: with a smaller change we say "about the same". Saving two films again without any edit moved the numbers by less than this.
   const WORDS = {
     loudness: { unit: " dB", up: "louder", down: "quieter", least: 0.5 }, opening_sound: { unit: " dB", up: "louder opening", down: "quieter opening", least: 1 }, sound_jump: { unit: " dB", up: "bigger jump", down: "smaller jump", least: 1 },
+    framing: { unit: " points", up: "more repeats", down: "more variety", least: 1 },
     movement: { unit: " points", up: "more movement", down: "less movement", least: 2 }, soft_back: { unit: " points", up: "softer", down: "sharper", least: 5 }, smear: { unit: " points", up: "more blur", down: "less blur", least: 5 },
   };
   const UNIT = { hook: " points", pacing: " points", opening_cuts: " cuts", cuts: " cuts", first_change: " seconds", gap: " seconds", longest_still: " seconds", length: " seconds" };
@@ -55,6 +56,9 @@
     const of = (kind) => v.flags.filter((f) => f.kind === kind).map((f) => ({ from: round1(f.at), to: round1(f.to) })), stops = globalThis.HOOK.stops(v.opening, v.seconds);
     return { dead_air: v.sound?.hook ? of("dead") : null, pauses: stops ? of("pause") : null, ...(stops && { pauses_are_estimates: stops.times === "line" }) };
   }
+  // The rows of 3 or more shots with the same framing. null: not measured.
+  const framings = (v) => v.framing ? v.framing.runs.map((r) => ({ from: round1(r.from), to: round1(r.to), shots: r.shots })) : null;
+  const inRows = (runs) => runs.reduce((sum, r) => sum + r.shots, 0);
   const MOST = 3; // steps named in a comparison
 
   // before and after: measured videos (signals.js or films.mjs). bench: what the scores stand next to: a kind of real Shorts, a pack (packs.js), or null for no scores.
@@ -67,12 +71,14 @@
     const say = (group, result, words) => { const n = group.filter((p) => p.result === result).length; return n ? (result === "new" ? count(n, "new problem") : `${count(n, "problem")} ${words}`) : null; };
     const parts = [say(good, "fixed", "fixed"), say(good, "smaller", "smaller"), say(bad, "new"), say(bad, "bigger", "bigger")].filter(Boolean), score = (key) => rows.find((r) => r.key === key), quiet = ["same", "about the same"];
     const speed = ["hook", "pacing"].map(score).filter(Boolean).map((r) => `${r.label}: ${r.old.value} to ${r.new.value}${r.old.value === r.new.value ? ", the same" : ""}.`).join(" ");
-    const same = !parts.length && !of("unknown").length && rows.every((r) => quiet.includes(r.show.split(", ").at(-1)) || r.show === "can't compare");
+    const rowsOf = { old: framings(a), new: framings(b) };
+    const views = rowsOf.old && rowsOf.new && inRows(rowsOf.old) !== inRows(rowsOf.new) ? `Shots in a row with the same framing: ${inRows(rowsOf.old)} before, ${inRows(rowsOf.new)} now.` : "";
+    const same = !parts.length && !views && !of("unknown").length && rows.every((r) => quiet.includes(r.show.split(", ").at(-1)) || r.show === "can't compare");
     const side = (v) => ({ name: v.name, seconds: v.seconds, cuts: v.cuts });
     return { kind, ...(pack && { pack: pack.name }), compared_with: pack ? `the videos in “${pack.name}”` : kind ? `our measured ${E.GENRES[kind].name}` : null, old: side(before), new: side(after),
-      summary: `${same ? "We measured no real difference between these two files." : `${parts.length ? list(parts) : "No measured problem changed"}.`} ${speed}`.trim(),
+      summary: `${same ? "We measured no real difference between these two files." : `${parts.length ? list(parts) : "No measured problem changed"}.`} ${views} ${speed}`.replace(/  +/g, " ").trim(),
       improved: good.map((p) => p.key), got_worse: bad.map((p) => p.key), still_open: open_.map((p) => p.key), cannot_tell: of("unknown").map((p) => p.key), problems, numbers: rows,
-      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, next_fixes: steps.slice(0, MOST).map(fix), more_fixes: Math.max(0, steps.length - MOST), silences: { old: silences(a), new: silences(b) }, about: ABOUT };
+      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, next_fixes: steps.slice(0, MOST).map(fix), more_fixes: Math.max(0, steps.length - MOST), silences: { old: silences(a), new: silences(b) }, framing: rowsOf, about: ABOUT };
   }
 
   const RESULT = { fixed: "Fixed", smaller: "Smaller", bigger: "Bigger", new: "New problem", same: "Still there", unknown: "Can't tell" };
@@ -85,19 +91,23 @@
   // One row for each kind of silence: { label, old, new }, each side { moments, none: what to say without moments }.
   const silenceRows = (d) => (!d.silences ? [] : SILENCES.map(([key, label, unknown]) => { const side = (s) => ({ moments: s?.[key] ?? [], none: s?.[key] ? "None" : unknown }); return { key, label: key === "pauses" && (d.silences.old?.pauses_are_estimates || d.silences.new?.pauses_are_estimates) ? `${label}, estimate` : label, old: side(d.silences.old), new: side(d.silences.new) }; }));
   const SILENCE_NOTE = `Dead air is over 0.6 seconds with almost no sound. A pause in the talking is ${globalThis.HOOK.LONG} seconds or more without a word while there is still sound. Either can be on purpose.`;
+  // The same for the framing: { old, new }, or null for a report from before 3.5.2. text: what is said beside the moments.
+  const framingSides = (d) => { if (!d.framing) return null; const side = (runs) => ({ moments: runs ?? [], none: runs ? "None" : "Not measured", text: runs?.length ? `${count(runs.length, "row")}: ${list(runs.map((r) => String(r.shots)))} shots` : "" }); return { old: side(d.framing.old), new: side(d.framing.new) }; };
+  const FRAMING_NOTE = "3 or more shots in a row with almost the same camera view. This is an estimate, and it can be on purpose. We did not test whether more variety gets more views.";
   function markdown(d) {
     const span = (x) => (x.to > x.from ? `${x.from} s to ${x.to} s` : `${x.from} s`), times = (m) => m.map(span).join("; "), fixes = fixesOf(d), rows = silenceRows(d);
-    const quiet = (s) => (s.moments.length ? times(s.moments) : s.none);
+    const quiet = (s) => (s.moments.length ? times(s.moments) : s.none), views = framingSides(d), framed = (s) => (s.moments.length ? s.moments.map((m) => `${span(m)} (${m.shots} shots)`).join("; ") : s.none);
     const line = (p) => `- **${RESULT[p.result]}: ${p.label}.** Old: ${p.old.show}${p.old.moments.length ? ` (at ${times(p.old.moments)})` : ""}. New: ${p.new.show}${p.new.moments.length ? ` (at ${times(p.new.moments)})` : ""}.${p.note ? ` ${p.note}` : ""}`;
     const part = (title, ...results) => { const found = d.problems.filter((p) => results.includes(p.result)); return [`## ${title}`, "", ...(found.length ? found.map(line) : ["- Nothing."]), ""]; };
     return ["# ArchEnder: old cut and new cut", "", `- Old: ${cell(d.old.name)}`, `- New: ${cell(d.new.name)}`, `- Scores: ${d.compared_with ? `next to ${cell(d.compared_with)}` : "none, because nothing was chosen to compare with"}.${d.assumed_kind ? ` ${d.assumed_kind}` : ""}`, "", `**${d.summary}**`, "",
       `## Fix next in the new cut${fixes.length ? `: ${count(fixes.length, "step")}, in this order` : ""}`, "", ...(fixes.some((f) => f.kind === "problem") ? [] : [NONE_LEFT, ""]),
       ...fixes.flatMap((f, i) => [`${i + 1}. **${cell(f.title)}** (${KIND[f.kind].toLowerCase()}${f.moments.length ? `, at ${times(f.moments)}` : ""})`, `   - Measured: ${cell(f.fact)}`, ...(f.ask_first ? [`   - Ask first: ${cell(f.ask_first)}`] : []), `   - Do: ${cell(f.action)}`]), ...(fixes.length ? [""] : []), ...(d.more_fixes ? [moreFixes(d), ""] : []),
       ...(rows.length ? ["## Silent moments and pauses", "", "| | Old | New |", "| --- | --- | --- |", ...rows.map((r) => `| ${r.label} | ${quiet(r.old)} | ${quiet(r.new)} |`), "", SILENCE_NOTE, ""] : []),
+      ...(views ? ["## Shots with the same framing", "", "| Old | New |", "| --- | --- |", `| ${framed(views.old)} | ${framed(views.new)} |`, "", FRAMING_NOTE, ""] : []),
       ...part("What improved", "fixed", "smaller"), ...part("What got worse", "new", "bigger"), ...(d.problems.some((p) => ["same", "unknown"].includes(p.result)) ? part("Still open", "same", "unknown") : []),
       "## Every number", "", "| Measure | Old | New | Change |", "| --- | --- | --- | --- |", ...d.numbers.map((r) => `| ${r.label} | ${r.old.show} | ${r.new.show} | ${r.show} |`), "",
       d.about, ""].join("\n");
   }
 
-  globalThis.CHANGES = { changes, markdown, cell, fixesOf, moreFixes, silenceRows, RESULT, KIND, NONE_LEFT, SILENCE_NOTE };
+  globalThis.CHANGES = { changes, markdown, cell, fixesOf, moreFixes, silenceRows, RESULT, KIND, NONE_LEFT, SILENCE_NOTE, framingSides, FRAMING_NOTE };
 })();

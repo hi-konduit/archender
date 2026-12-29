@@ -25,7 +25,7 @@ const TOOLS = [
       transcripts: { type: "array", maxItems: 5, items: { type: ["string", "array", "object", "null"] }, description: "What is said in each video, in the same order as files: SRT, VTT, Whisper JSON, or a path. null for a video without one." },
       kind: { type: "string", enum: KINDS, description: "The kind of real Shorts to score against. Leave it out to compare the videos only with each other." } } } },
   { name: "diff_videos", title: "What changed between two cuts of one video",
-    description: "Measures an old cut and a new cut of the same video on this computer and says what changed: which measured problems are fixed, smaller, bigger or new (dead air, a flat opening, a still picture, missing sound, text under the buttons of TikTok, Reels and Shorts), and every number before and after (hook and pacing scores, cuts, loudness, movement, blur estimates). Use it after an edit, to check that a fix worked and broke nothing else. Report `improved` and `got_worse` both. `cannot_tell` is unknown: never call it fixed. `next_fixes` holds up to 3 steps for the new cut, in order: a `choice` is no problem. `silences` lists dead air and pauses in the talking, and null there means not known. A higher score means faster, not better, and nothing predicts views.",
+    description: "Measures an old cut and a new cut of the same video on this computer and says what changed: which measured problems are fixed, smaller, bigger or new (dead air, a flat opening, a still picture, missing sound, text under the buttons of TikTok, Reels and Shorts), and every number before and after (hook and pacing scores, cuts, loudness, movement, blur estimates). Use it after an edit, to check that a fix worked and broke nothing else. Report `improved` and `got_worse` both. `cannot_tell` is unknown: never call it fixed. `next_fixes` holds up to 3 steps for the new cut, in order: a `choice` is no problem. `silences` lists dead air and pauses in the talking, and null there means not known. `framing` lists rows of 3 or more shots with almost the same camera view: an estimate, and it can be on purpose. A higher score means faster, not better, and nothing predicts views.",
     inputSchema: { type: "object", additionalProperties: false, required: ["old", "new"], properties: {
       old: { type: "string", description: "Path of the old cut: a video, or a JSON report saved by ArchEnder." },
       new: { type: "string", description: "Path of the new cut: a video, or a JSON report saved by ArchEnder." },
@@ -90,7 +90,7 @@ async function call({ name, arguments: args, _meta }) {
 }
 
 async function answer({ method, params = {} }) {
-  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.5.1" },
+  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.5.2" },
     instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call diff_videos with the old and the new version to see if they worked. Use compare_videos to choose between videos. It counts speed, sound, movement, words and where captions sit. It cannot judge the idea, and it never predicts views." };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };

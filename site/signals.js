@@ -11,12 +11,12 @@
   const total = (list) => list.reduce((sum, q) => sum + q.to - q.from, 0);
 
   // A whole measured video: { name, seconds, cuts, motion, still, focus, safe, sound }. sound is null without sound.
-  // Whatever is undefined was not measured: a saved pack from before focus.js has no focus, one from before safe.js has no safe, and a typed list of cuts has only cuts.
+  // Whatever is undefined was not measured: a saved pack from before focus.js has no focus, one from before safe.js has no safe, one from before framing.js has no framing, and a typed list of cuts has only cuts.
   async function file(source, onProgress = () => {}) {
-    const { seconds, cuts, motion, still, focus, safe } = await M.file(source, (part) => onProgress(part * 0.95));
+    const { seconds, cuts, motion, still, framing, focus, safe } = await M.file(source, (part) => onProgress(part * 0.95));
     const sound = await S.file(source, seconds);
     onProgress(1);
-    return { name: source.name || "Video", seconds, cuts, motion, still, focus, safe, sound };
+    return { name: source.name || "Video", seconds, cuts, motion, still, framing, focus, safe, sound };
   }
 
   // The usual movement: the middle of all steps, without the ones where a cut falls.
@@ -36,6 +36,7 @@
     { key: "dead_share", label: "Dead air, share of the video", get: heard((s, v) => Math.round(100 * total(s.quiet) / v.seconds)), show: (n) => `${n}%` },
     { key: "movement", label: "Movement, share of the picture", get: (v) => (v.motion ? movement(v) : null), show: (n) => `${n}%` },
     { key: "still", label: "Nothing moves for over 4 seconds", get: (v) => (v.still ? v.still.length : null), show: (n) => count(n, "time") },
+    { key: "framing", label: "Cuts that keep the framing, estimate", get: (v) => (v.framing && v.cuts.length ? Math.round((100 * v.framing.same) / v.cuts.length) : null), show: (n) => `${n}% of the cuts` },
     { key: "covered", label: "Text under app buttons, estimate", get: (v) => globalThis.SAFE.check(v.safe)?.worst ?? null, show: (n) => `${n}% of the time with text` },
     { key: "soft_back", label: "Soft background, estimate", get: (v) => v.focus?.back ?? null, show: (n) => `${n}% of the still parts` },
     { key: "smear", label: "Motion blur, estimate", get: (v) => v.focus?.smear ?? null, show: (n) => `${n}% of the moving parts` },
@@ -43,7 +44,7 @@
   // How one row is called and written, for a number that is not from a video itself, such as a middle.
   const about = (key) => { const { label, show } = ROWS.find((r) => r.key === key); return { label, format: (n) => show(round1(n)) }; };
   const SOUND_ROWS = ["loudness", "opening_sound", "sound_jump", "dead_air", "dead_share"];
-  const missing = (v, key) => (key === "covered" ? (v.safe ? "No text found" : v.safe === null ? "Not a 9:16 video" : "Not measured") : ["soft_back", "smear"].includes(key) ? (v.focus ? "Too little to judge" : v.focus === null ? "Video too small to judge" : "Not measured") : SOUND_ROWS.includes(key) && v.sound !== undefined ? (v.sound && !v.sound.hook ? "Silent" : v.sound ? "Too short" : "No sound found") : v.motion ? "Too short" : "Not measured");
+  const missing = (v, key) => (key === "framing" ? (v.framing ? "No cuts" : "Not measured") : key === "covered" ? (v.safe ? "No text found" : v.safe === null ? "Not a 9:16 video" : "Not measured") : ["soft_back", "smear"].includes(key) ? (v.focus ? "Too little to judge" : v.focus === null ? "Video too small to judge" : "Not measured") : SOUND_ROWS.includes(key) && v.sound !== undefined ? (v.sound && !v.sound.hook ? "Silent" : v.sound ? "Too short" : "No sound found") : v.motion ? "Too short" : "Not measured");
   const rows = (v) => ROWS.map(({ key, label, get, show }) => { const value = get(v); return { key, label, value, show: value === null ? missing(v, key) : show(value) }; });
 
   // The same rows with the lowest and highest number of a pack beside them. range is "" when the pack has no such number.
@@ -80,6 +81,11 @@
         fix: flat === "low" ? "Start on a louder moment, or turn the first words up." : "Let one thing stand out early: the first word, a hit, or the start of the music." });
     }
     for (const s of v.still || []) out.push({ kind: "still", at: s.from, to: s.to, title: `Nothing moves for ${sec(s.to - s.from)}`, text: "The picture stays the same: no cut, no zoom and no new caption.", fix: "Cut to another shot, zoom in slowly, or put new text on the screen." });
+    for (const r of v.framing?.runs || []) {
+      const change = globalThis.FRAMING.starts(r, v.cuts);
+      out.push({ kind: "framing", at: r.from, to: r.to, title: `${r.shots} shots in a row with the same framing`, text: `The camera view stays almost the same through ${count(r.shots - 1, "cut")}, by our estimate.`,
+        fix: `Change the view in the shot${change.length === 1 ? "" : "s"} at ${and(change.map(sec))}: go closer, go wider or use another angle. If the same view is on purpose, leave it.` });
+    }
     for (const m of globalThis.SAFE.check(v.safe)?.moments || []) out.push({ kind: "covered", at: m.from, to: m.to, title: "Text where the app puts its own things",
       text: `${and(m.apps.map((id) => globalThis.SAFE.APPS[id].name))} would put ${and(m.under.map((n) => UNDER[n]))} on your text here, by our estimate.`, fix: move(m.under) });
     // Pauses in the talking, only with a transcript. Where nothing at all can be heard, the dead air flag already says it.
@@ -95,9 +101,9 @@
   // Everything the page and the report files need. null when only the cuts are known.
   function report(v, pack = null) {
     if (v.sound === undefined && !v.motion) return null;
-    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.focus !== undefined && { focus: v.focus }), ...(v.safe !== undefined && { safe: v.safe }) };
+    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.framing !== undefined && { framing: v.framing }), ...(v.focus !== undefined && { focus: v.focus }), ...(v.safe !== undefined && { safe: v.safe }) };
   }
 
-  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not dead air. With a transcript we also point at every pause of 1.5 seconds or more. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
+  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not dead air. With a transcript we also point at every pause of 1.5 seconds or more. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The same framing is an estimate: 3 or more shots in a row where the outlines, the busy places and the light sit in the same spots. It misses about 1 in 4 repeats, and it can't know if you did it on purpose. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
   globalThis.SIGNALS = { file, rows, about, beside, flags, move, report, NOTE };
 })();

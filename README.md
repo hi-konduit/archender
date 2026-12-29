@@ -44,7 +44,7 @@ You also get:
 
 - **A hook score and a pacing score**, from 0 to 100. The hook score uses the cuts in the first 3 seconds and the moment of the first cut. The pacing score uses the time between cuts and the longest shot. A score says how fast your video is cut next to the measured breakouts, normal videos and flops of the same kind, or to the videos in your pack. It does not say how good the video is or how many views it will get.
 - **An edit timeline** with three lanes: cuts, sound and movement. Drag over any lane to move the player and see the time. Press a line to jump to that cut.
-- **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, and a picture that stays the same for more than 4 seconds. Press one to jump to it and read a tip.
+- **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, a picture that stays the same for more than 4 seconds, and 3 or more shots in a row with the same framing. Press one to jump to it and read a tip.
 - **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes. It also estimates how soft the background is and how much motion blur there is.
 - **App buttons**, for 9:16 videos: press TikTok, Reels or Shorts next to the player to see what the app puts over your video. ArchEnder finds your captions and titles and marks the moments where they would be covered.
 - **Your opening line**: the words in it, when it ends, how many words you say in the first 3 seconds and how fast, if it leaves something open, and tips to rewrite it. With times you also see the longest pause in the talking, and pauses of 1.5 seconds or more are marked on the timeline. Type the line, or add your subtitles or a transcript (SRT, VTT or the JSON from Whisper) to get the times.
@@ -59,7 +59,7 @@ The two videos play together. One button starts both, one slider moves both, and
 
 This part of the report turns the measurements into a plan, by fixed rules and without AI.
 
-- **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture, text under the app's buttons). Cutting speed and long pauses in the talking come after that, as your choice. Cutting speed did not separate the breakouts from the others in our videos, and a pause can be good storytelling. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
+- **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture, text under the app's buttons). Shots with the same framing, long pauses in the talking and cutting speed come after that, as your choice. Cutting speed did not separate the breakouts from the others in our videos, and a pause can be good storytelling. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
 - **Research**: real Shorts from the library with the numbers to look at, the kind of video that does this most, and words to search for. For sound and movement it gives the middle of our breakouts, the middle of the others and your own number.
 - **Estimates**: how soft your background is and how much motion blur your fast parts have, next to our library. They never become a step.
 - **Not measured**: where viewers leave (unless you add it, see below), whether the blur looks good, whether a silence was planned, and the idea, story and captions. The plan says how to find out.
@@ -113,7 +113,7 @@ Under **Check mine**, choose **Old and new cut** and give both versions. Compare
 node archender.mjs diff old.mp4 new.mp4 --kind story
 ```
 
-The report starts with up to 3 things to fix next in the new cut, each with its times, and the silent moments of both cuts. Add `--transcript old.srt --transcript new.srt` (or choose the files on the page) to find pauses in the talking too.
+The report starts with up to 3 things to fix next in the new cut, each with its times, the silent moments of both cuts, and the rows of shots with the same framing. Add `--transcript old.srt --transcript new.srt` (or choose the files on the page) to find pauses in the talking too.
 
 This tells you if your edit helped. It checks five measured problems: missing sound, dead air, a flat opening sound, a picture that stands still, and text under the buttons of TikTok, Reels or Shorts. Each one is fixed, smaller, bigger, new, or still there. When something can't be measured in the new version, it says "Can't tell" and never "Fixed".
 
@@ -149,7 +149,7 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 3. `tools/build.py` counts the edits, compares breakouts with normal videos and flops, and writes `site/library.js`.
 4. `site/engine.js` matches a question to those counts. This part uses no AI.
 5. `site/ai.js` and `archender.mjs` add the answers with your own key.
-6. `site/measure.js` finds the cuts and the movement in a video. `tools/measure.mjs` ran it, with the sound and the blur, on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
+6. `site/framing.js` compares the pictures on both sides of every cut and finds shots that keep one view. `site/measure.js` finds the cuts and the movement in a video. `tools/measure.mjs` ran it, with the sound and the blur, on 57 of the 60 Shorts and saved `data/measured.json`. `site/check.js` compares yours with those.
 7. `site/report.js` works out the scores and the side by side numbers. `site/panel.js` and `site/versus.js` draw them, `site/export.js` writes the report, and `site/html-report.js` makes the web page.
 8. `site/sound.js` decodes the sound in the browser and counts its loudness (ITU-R BS.1770) and its silent gaps. `site/signals.js` turns sound and movement into numbers, flags and tips. `site/timeline.js` draws the lanes.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
@@ -170,6 +170,7 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - Nobody has checked the music notes.
 - Check mine can miss cuts: fades, slides, wipes and small jumps. Very fast movement and flashes can look like a cut. On 44 library videos labelled by eye (673 cuts in their first minute) it found 660 and added 15 that were not there. Small jumps in the same place were not counted as right or wrong. On 23 animated Roblox-style films with a known shot list it found 584 of 602 planned cuts. On 4 finished Reels from the same maker, checked picture by picture, it found all 131 cuts and added none. On one fast boxing film with punches, lamps and white flashes it found all 43 cuts and added none; a saved copy of its pictures gave one extra. We tuned it while looking at all of these videos, so expect it to do a little worse on new ones. A cut between two similar shots counts only when the background visibly moves, so it can still miss a cut where only the person changes.
 - Chromium can't decode every video: some files downloaded from YouTube, and kinds such as ProRes or AVI. ArchEnder then shows the command that makes a fresh copy: `ffmpeg -i in.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac out.mp4`.
+- The same framing is an estimate. We labelled 192 pairs of neighbouring shots by eye and left out 51 that we were not sure about. On half of the rest we chose the rule. On the other half, from other films, it found 33 of 46 repeats and gave 1 false one. It needs 3 shots in a row, so A, B, A, B is not flagged. A zoom into the same place counts as another framing, and a small jump that the cut finder misses is not counted. A long row can come out as two rows, or as one, when the same video is saved again. It can't know if you repeat a view on purpose, and 2 famous creators in our library do it too. We have no framing numbers for the library videos, and we did not test whether more variety gets more views.
 - The scores are about speed only. In our videos, fast openings and fast cuts did not separate the breakouts from the others in any of the three kinds.
 - Soft background and motion blur are estimates. `site/focus.js` looks how wide the outlines are. Weak outlines, fog, smoke or a poor upload can fool it, and videos under 480 pixels wide are not judged.
 - No app says how much of a normal post it covers. The zones are our estimate from several guides that do not agree (looked up on December 28, 2026), and they change with the phone and with long captions. The striped part is what each app asks to keep free in paid ads.

@@ -192,7 +192,8 @@
     flags.forEach((f, i) => {
       const toggle = () => openFlag(i, true);
       const span = at(at(el("button", { className: `flagspan ${f.kind}`, type: "button", tabIndex: -1, "aria-hidden": "true", title: `${clock(f.at)} ${f.title}`, onclick: toggle }), "left", `${pct(f.at)}%`), "width", `${pct(f.to) - pct(f.at)}%`);
-      (f.kind === "drop" ? watching : ["still", "covered"].includes(f.kind) ? motion : sound).append(span);
+      if (f.kind === "framing") bar.insertBefore(span, marks[0] ?? null); // behind the cuts it is about
+      else (f.kind === "drop" ? watching : ["still", "covered"].includes(f.kind) ? motion : sound).append(span);
       spans.push(span);
       const tip = el("div", { className: "flagtip", id: `flag-${i}-${Math.random().toString(36).slice(2)}`, hidden: true }, el("p", {}, f.text), f.fix ? el("p", {}, el("b", {}, "Try this: "), f.fix) : "");
       const button = el("button", { type: "button", className: "flag", "data-flag": f.kind, "data-time": String(f.at), "aria-expanded": "false", "aria-controls": tip.id, onclick: toggle },
@@ -231,7 +232,7 @@
     const part = (title, list, none) => el("div", { className: "flags" }, el("h3", {}, title), list.length ? el("ol", { tabIndex: -1 }, ...list.map((i) => i.node)) : el("p", { className: "note" }, none));
     const dropped = !viewers ? "" : part(fallen.length ? `${fallen.length} sharp viewer drop${fallen.length === 1 ? "" : "s"}` : "No sharp viewer drop", items.slice(0, fallen.length), "Your viewers leave slowly, without a moment that stands out.");
     const n = flags.length - fallen.length;
-    const found = !signals ? "" : part(n ? `${n} moment${n === 1 ? "" : "s"} to look at` : "Nothing flagged", items.slice(fallen.length), "We found no dead air, no flat opening, no long still picture and no covered text.");
+    const found = !signals ? "" : part(n ? `${n} moment${n === 1 ? "" : "s"} to look at` : "Nothing flagged", items.slice(fallen.length), "We found no dead air, no flat opening, no long still picture, no repeated framing and no covered text.");
     return el("section", { className: "card timeline-card" }, el("h2", {}, signals ? "Edit timeline" : "Cut timeline"),
       el("div", { className: "cut-layout" }, player ? player.node : video, el("div", { className: "timeline" }, head, lanes, ticks, status, dropped, found)));
   }

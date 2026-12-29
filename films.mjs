@@ -7,9 +7,9 @@ import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync } from 
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "changes", "export", "html-report"]) await import(new URL(`site/${name}.js`, import.meta.url));
+for (const name of ["library", "engine", "focus", "safe", "framing", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "changes", "export", "html-report"]) await import(new URL(`site/${name}.js`, import.meta.url));
 
-const CODE = ["focus.js", "safe.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
+const CODE = ["focus.js", "safe.js", "framing.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"], BIGGEST = 5_000_000; // bytes in a saved report
 const STUCK = 120_000; // without any progress for this long, the browser is stopped
 const BROWSERS = [process.env.CHROMIUM, "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/snap/bin/chromium",
@@ -103,7 +103,7 @@ async function savedReport(path) {
   if (r?.app !== "ArchEnder" || r.kind !== "check") throw new Error("That is not an ArchEnder report of one video. Use “Save as JSON” under Check mine.");
   const s = r.signals;
   let video;
-  try { video = clean({ name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, focus: s.focus, safe: s.safe, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }), ...(r.opening && { opening: r.opening }) }); }
+  try { video = clean({ name: r.name, seconds: r.seconds, cuts: r.cuts, ...(s && { motion: s.motion, still: s.still, framing: s.framing, focus: s.focus, safe: s.safe, sound: s.sound && { lufs: s.sound.lufs, energy: s.sound.energy, quiet: s.sound.dead_air, hook: s.sound.opening } }), ...(r.opening && { opening: r.opening }) }); }
   catch { throw new Error("This report is damaged."); }
   return { video, report: r };
 }
@@ -138,7 +138,7 @@ export async function open(paths, onProgress = () => {}) {
     const found = await browse(todo.map((t) => t.path), (k, part) => onProgress(todo[k].i, part));
     for (const [k, { i, path, cache }] of todo.entries()) {
       if (found[k].error) { out[i] = found[k]; continue; }
-      const { seconds, cuts, motion, still, focus, safe, sound } = found[k].video, video = { name: basename(path), seconds, cuts, motion, still, focus, safe, sound };
+      const { seconds, cuts, motion, still, framing, focus, safe, sound } = found[k].video, video = { name: basename(path), seconds, cuts, motion, still, framing, focus, safe, sound };
       try { out[i] = { video: clean(video) }; } catch { out[i] = { error: "I can't measure this video." }; continue; }
       try { await mkdir(CACHE, { recursive: true }); await writeFile(`${cache}.${process.pid}`, JSON.stringify(video)); await rename(`${cache}.${process.pid}`, cache); } catch { /* it only has to be measured again */ }
     }
