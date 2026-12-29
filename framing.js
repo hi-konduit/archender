@@ -6,6 +6,8 @@
   const LINE = 0.64; // from here on two pictures have the same framing
   const ROW = 3; // this many shots in a row with the same framing are worth a look
   const SHIFT = 2; // pixels the camera may have moved
+  // A tall 9:16 video that keeps the eye in one place through fast cuts is easy to follow, so there a row is only worth a look when it stands nearly still:
+  const LONG = 12, SLOW = 4, LITTLE = 5; // at least this many seconds, this many seconds for each shot, and less than this share of the picture moving
   const WEAK = 7, STRONG = 60; // an outline under WEAK is noise, and one over STRONG counts no more
 
   function look(p) {
@@ -58,5 +60,17 @@
   // Which shots to change so that no row of 3 is left: every third one. Gives the moments where they start.
   const starts = (run, cuts) => cuts.filter((t) => t > run.from && t < run.to).filter((_, i) => i % ROW === ROW - 2);
 
-  globalThis.FRAMING = { film, likeness, starts, ROW };
+  // The rows of a measured video in two lists. look: worth a look. steady: one view in a lively 9:16 video, which is fine. null: not measured.
+  // safe.js looks only at 9:16 videos, so a video with a list there is a tall one.
+  function rows({ framing, safe, cuts, motion }) {
+    if (!framing) return null;
+    const stands = (r) => {
+      const moves = (motion || []).filter((_, i) => i / 10 > r.from && i / 10 < r.to && !cuts.some((t) => Math.abs(t * 10 - i) <= 1.01)).sort((a, b) => a - b);
+      return r.to - r.from >= LONG && (r.to - r.from) / r.shots >= SLOW && moves.length > 0 && moves[moves.length >> 1] < LITTLE;
+    };
+    const look = framing.runs.filter((r) => !safe || stands(r));
+    return { look, steady: framing.runs.filter((r) => !look.includes(r)) };
+  }
+
+  globalThis.FRAMING = { film, likeness, starts, rows, ROW, LONG, SLOW, LITTLE };
 })();

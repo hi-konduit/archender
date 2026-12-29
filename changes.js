@@ -17,6 +17,7 @@
     { key: "dead_air", kind: "dead", label: "Dead air", least: 0.2, read: (v, f) => (v.sound?.hook ? amount(f, "gap") : noSound(v)) },
     { key: "opening_sound", kind: "flat", label: "Flat sound in the first 3 seconds", least: 1, read: (v, f) => (v.sound?.hook ? { amount: f.length, show: f.length ? `flat, biggest jump ${v.sound.hook.rise} dB` : "not flat" } : noSound(v)) },
     { key: "still_picture", kind: "still", label: "Picture that stands still", least: 0.2, read: (v, f) => (v.still ? amount(f, "time") : { amount: null, show: "not measured" }) },
+    { key: "lighting_whiplash", kind: "light", label: "Light that jumps back and forth", least: 0.2, read: (v, f) => (v.light ? amount(f, "row") : { amount: null, show: "not measured" }) },
     { key: "covered_text", kind: "covered", label: "Text under app buttons, estimate", least: 3, read: (v) => {
       const c = SAFE.check(v.safe);
       return c ? { amount: c.worst, show: `${Object.values(c.apps).map((a) => `${a.name} ${a.share}%`).join(", ")} of the time with text` } : { amount: null, show: v.safe ? "no text found" : v.safe === null ? "not a 9:16 video" : "not measured" };
@@ -25,15 +26,15 @@
   function problem({ key, kind, label, least, read }, before, after) {
     const side = (v) => { const flags = v.flags.filter((f) => f.kind === kind); return { ...read(v, flags), moments: flags.map((f) => ({ from: round1(f.at), to: round1(f.to) })) }; };
     const a = side(before), b = side(after), had = a.amount > 0, has = b.amount > 0;
-    const result = b.amount === null ? (had || a.amount !== null ? "unknown" : "none") : !had ? (has ? "new" : "none") : !has ? "fixed" : Math.abs(b.amount - a.amount) < least ? "same" : b.amount < a.amount ? "smaller" : "bigger";
-    const note = result !== "unknown" ? null : key === "covered_text" && after.safe ? "We found no text in the new version. That is no proof of a fix: check that the captions are still there." : had ? "This could not be measured in the new version, so we can't say if it is fixed." : "This could not be measured in the new version.";
+    const result = b.amount === null ? (had || a.amount !== null ? "unknown" : "none") : has && a.show === "not measured" ? "unknown" : !had ? (has ? "new" : "none") : !has ? "fixed" : Math.abs(b.amount - a.amount) < least ? "same" : b.amount < a.amount ? "smaller" : "bigger";
+    const note = result !== "unknown" ? null : has ? "This was not measured in the old version, so we can't say if it is new." : key === "covered_text" && after.safe ? "We found no text in the new version. That is no proof of a fix: check that the captions are still there." : had ? "This could not be measured in the new version, so we can't say if it is fixed." : "This could not be measured in the new version.";
     return { key, label, result, old: a, new: b, note };
   }
 
   // How a number changed. least: with a smaller change we say "about the same". Saving two films again without any edit moved the numbers by less than this.
   const WORDS = {
     loudness: { unit: " dB", up: "louder", down: "quieter", least: 0.5 }, opening_sound: { unit: " dB", up: "louder opening", down: "quieter opening", least: 1 }, sound_jump: { unit: " dB", up: "bigger jump", down: "smaller jump", least: 1 },
-    framing: { unit: " points", up: "more repeats", down: "more variety", least: 1 },
+    framing: { unit: " points", up: "more repeats", down: "fewer repeats", least: 1 },
     movement: { unit: " points", up: "more movement", down: "less movement", least: 2 }, soft_back: { unit: " points", up: "softer", down: "sharper", least: 5 }, smear: { unit: " points", up: "more blur", down: "less blur", least: 5 },
   };
   const UNIT = { hook: " points", pacing: " points", opening_cuts: " cuts", cuts: " cuts", first_change: " seconds", gap: " seconds", longest_still: " seconds", length: " seconds" };
@@ -56,8 +57,9 @@
     const of = (kind) => v.flags.filter((f) => f.kind === kind).map((f) => ({ from: round1(f.at), to: round1(f.to) })), stops = globalThis.HOOK.stops(v.opening, v.seconds);
     return { dead_air: v.sound?.hook ? of("dead") : null, pauses: stops ? of("pause") : null, ...(stops && { pauses_are_estimates: stops.times === "line" }) };
   }
-  // The rows of 3 or more shots with the same framing. null: not measured.
-  const framings = (v) => v.framing ? v.framing.runs.map((r) => ({ from: round1(r.from), to: round1(r.to), shots: r.shots })) : null;
+  // The rows of 3 or more shots with the same framing that are worth a look (framing.js). null: not measured. steady: how many more rows keep one view in a lively 9:16 video.
+  const steady = (v) => globalThis.FRAMING.rows(v)?.steady.length ?? null;
+  const framings = (v) => v.framing ? globalThis.FRAMING.rows(v).look.map((r) => ({ from: round1(r.from), to: round1(r.to), shots: r.shots })) : null;
   const inRows = (runs) => runs.reduce((sum, r) => sum + r.shots, 0);
   const MOST = 3; // steps named in a comparison
 
@@ -78,7 +80,7 @@
     return { kind, ...(pack && { pack: pack.name }), compared_with: pack ? `the videos in “${pack.name}”` : kind ? `our measured ${E.GENRES[kind].name}` : null, old: side(before), new: side(after),
       summary: `${same ? "We measured no real difference between these two files." : `${parts.length ? list(parts) : "No measured problem changed"}.`} ${views} ${speed}`.replace(/  +/g, " ").trim(),
       improved: good.map((p) => p.key), got_worse: bad.map((p) => p.key), still_open: open_.map((p) => p.key), cannot_tell: of("unknown").map((p) => p.key), problems, numbers: rows,
-      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, next_fixes: steps.slice(0, MOST).map(fix), more_fixes: Math.max(0, steps.length - MOST), silences: { old: silences(a), new: silences(b) }, framing: rowsOf, about: ABOUT };
+      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, next_fixes: steps.slice(0, MOST).map(fix), more_fixes: Math.max(0, steps.length - MOST), silences: { old: silences(a), new: silences(b) }, framing: rowsOf, steady_framing: { old: steady(a), new: steady(b) }, about: ABOUT };
   }
 
   const RESULT = { fixed: "Fixed", smaller: "Smaller", bigger: "Bigger", new: "New problem", same: "Still there", unknown: "Can't tell" };
@@ -92,8 +94,8 @@
   const silenceRows = (d) => (!d.silences ? [] : SILENCES.map(([key, label, unknown]) => { const side = (s) => ({ moments: s?.[key] ?? [], none: s?.[key] ? "None" : unknown }); return { key, label: key === "pauses" && (d.silences.old?.pauses_are_estimates || d.silences.new?.pauses_are_estimates) ? `${label}, estimate` : label, old: side(d.silences.old), new: side(d.silences.new) }; }));
   const SILENCE_NOTE = `Dead air is over 0.6 seconds with almost no sound. A pause in the talking is ${globalThis.HOOK.LONG} seconds or more without a word while there is still sound. Either can be on purpose.`;
   // The same for the framing: { old, new }, or null for a report from before 3.5.2. text: what is said beside the moments.
-  const framingSides = (d) => { if (!d.framing) return null; const side = (runs) => ({ moments: runs ?? [], none: runs ? "None" : "Not measured", text: runs?.length ? `${count(runs.length, "row")}: ${list(runs.map((r) => String(r.shots)))} shots` : "" }); return { old: side(d.framing.old), new: side(d.framing.new) }; };
-  const FRAMING_NOTE = "3 or more shots in a row with almost the same camera view. This is an estimate, and it can be on purpose. We did not test whether more variety gets more views.";
+  const framingSides = (d) => { if (!d.framing) return null; const side = (runs, calm) => ({ moments: runs ?? [], none: !runs ? "Not measured" : calm ? `None to change. ${count(calm, "row")} with one steady view, which is fine in 9:16` : "None", text: runs?.length ? `${count(runs.length, "row")}: ${list(runs.map((r) => String(r.shots)))} shots` : "" }); return { old: side(d.framing.old, d.steady_framing?.old), new: side(d.framing.new, d.steady_framing?.new) }; };
+  const FRAMING_NOTE = "3 or more shots in a row with almost the same camera view. This is an estimate, and it can be on purpose. In a 9:16 video a row counts only when it is slow and almost nothing moves, because one steady view through fast cuts is easy to follow. Sliding the crop is no new view. We did not test whether more variety gets more views.";
   function markdown(d) {
     const span = (x) => (x.to > x.from ? `${x.from} s to ${x.to} s` : `${x.from} s`), times = (m) => m.map(span).join("; "), fixes = fixesOf(d), rows = silenceRows(d);
     const quiet = (s) => (s.moments.length ? times(s.moments) : s.none), views = framingSides(d), framed = (s) => (s.moments.length ? s.moments.map((m) => `${span(m)} (${m.shots} shots)`).join("; ") : s.none);

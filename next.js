@@ -75,6 +75,10 @@
       `The picture stays the same at ${at(still)}. The longest time is ${sec(Math.max(...still.map((f) => f.to - f.at)))}.`,
       "Cut to another shot, zoom in slowly, or put new text on the screen.", "No still picture is flagged.", { moments: still.map(span), ask_first: "Is the still picture on purpose?" });
 
+    const jumps = of("light");
+    if (jumps.length) add("lighting_whiplash", "problem", "Keep the light the same from shot to shot", `Bright and dark take turns from shot to shot at ${at(jumps)}. ${v.light.map((r) => `How light those ${r.levels.length} shots are, from 0 to 100: ${r.levels.join(", ")}.`).join(" ")}`,
+      "Choose one light for each place and time in the story, and give all its shots that light.", "No light that jumps back and forth is flagged.", { moments: jumps.map(span), ask_first: "Does every jump go to another place or time in the story?", caution: "Different light is no new camera view. Do not change the light just to make shots look different." });
+
     const covered = of("covered"), zones = covered.length ? globalThis.SAFE.check(v.safe) : null;
     if (zones) {
       const S = globalThis.SAFE, apps = Object.values(zones.apps), hit = apps.filter((a) => a.share), under = [...new Set(zones.moments.flatMap((m) => m.under))];
@@ -84,11 +88,11 @@
     }
     const same = of("framing");
     if (same.length) {
-      const change = same.flatMap((f) => globalThis.FRAMING.starts({ from: f.at, to: f.to }, v.cuts)), longest = Math.max(...signals.framing.runs.map((r) => r.shots)), named = change.slice(0, MOMENTS);
+      const change = same.flatMap((f) => globalThis.FRAMING.starts({ from: f.at, to: f.to }, v.cuts)), tall = Boolean(v.safe), longest = Math.max(...globalThis.FRAMING.rows(v).look.map((r) => r.shots)), named = change.slice(0, MOMENTS);
       add("same_framing", "choice", same.length === 1 ? `Change the framing in a row of ${longest} shots` : `Change the framing in ${count(same.length, "row")} of shots`,
-        `${same.length === 1 ? `${longest} shots in a row keep almost the same camera view, from ${clock(same[0].at)} to ${clock(same[0].to)}.` : `The camera view stays almost the same for 3 or more shots in a row at ${at(same)}. The longest row is ${longest} shots.`} This is an estimate.`,
-        `Give the ${change.length === 1 ? "shot that starts" : "shots that start"} at ${list(named.map(clock))}${change.length > named.length ? `, and every third shot after that,` : ""} another view: closer, wider or from another angle.`, "No row of 3 or more shots with the same framing is flagged.",
-        { moments: same.map(span), ask_first: "Is the same view on purpose, such as in a tutorial or for a person who talks to the camera?", caution: "Two famous creators in our library repeat a framing like this too. We did not test whether more variety gets more views." });
+        `${same.length === 1 ? `${longest} shots in a row keep almost the same camera view, from ${clock(same[0].at)} to ${clock(same[0].to)}.` : `The camera view stays almost the same for 3 or more shots in a row at ${at(same)}. The longest row is ${longest} shots.`} This is an estimate.${tall ? " The shots are long and almost nothing moves in them." : ""}`,
+        tall ? "Show something new in this part: another moment, place or thing. Keep the main thing in the middle." : `Give the ${change.length === 1 ? "shot that starts" : "shots that start"} at ${list(named.map(clock))}${change.length > named.length ? `, and every third shot after that,` : ""} another view: closer, wider or from another angle.`, "No row of 3 or more shots with the same framing is flagged.",
+        { moments: same.map(span), ask_first: "Is the same view on purpose, such as in a tutorial or for a person who talks to the camera?", caution: "Sliding the crop left or right is no new view. Two famous creators in our library repeat a framing like this too. We did not test whether more variety gets more views." });
     }
     if (hook?.tips.length) add("first_line", "choice", hook.tips.length === 1 ? hook.tips[0].title : "Rewrite the first line", hook.facts.join(" "), hook.tips.map((t) => (hook.tips.length === 1 ? t.text : `${t.title}: ${t.text}`)).join(" "), "Read the new line out loud. A friend should want to know what comes next.",
       { moments: hook.ends === null ? [] : [{ from: Math.min(hook.starts, v.seconds), to: Math.min(hook.ends, v.seconds) }], caution: "This is ordinary writing advice from a list of words. We did not test whether it gets more views." });
@@ -181,12 +185,13 @@
       shows: (v) => `Text under app buttons ${heard(v, "covered")}` },
     same_framing: { row: "framing", first: 1, most: "change the framing most often", look: "How the size and the angle change at a cut: wide, close, from above, from the side.", search: "shot variety wide medium close up editing", none: "We did not measure the framing of the library videos, because we no longer have the files. Look at a few Shorts you like and write down the view of each shot.",
       shows: (v) => `The same framing after ${heard(v, "framing")}` },
+    lighting_whiplash: { look: "How the light tells you where and when a shot is, and how long it stays the same.", search: "lighting continuity between shots", label: "The light", value: () => null, none: "We did not measure the light of the library videos. Look at a few Shorts you like and write down when the light changes.", shows: () => "" },
     talking_pause: { key: "pause", label: "Longest pause between two words, from YouTube's captions", value: (v) => v.pause ?? null, mine: (v) => globalThis.HOOK.stops(v.opening, v.seconds)?.longest, first: 1, most: "have the shortest pauses", look: "What you see while nobody talks: a face, a move, a new picture, or nothing.", search: "cut pauses talking video jump cut",
       shows: (v) => `Longest pause ${sec(v.pause)}${v.pause_at === undefined || v.pause_at === null ? "" : ` at ${clock(v.pause_at)}`}` },
     first_line: { look: "The first line, and what question it leaves open.", search: "short video first line hook writing",
       shows: (v) => (v.line ? `First line: “${v.line.length > 110 ? `${v.line.slice(0, v.line.slice(0, 110).lastIndexOf(" "))}…` : v.line}”` : "") },
   };
-  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", talking_pause: "pauses in the talking", covered_text: "where the captions sit", same_framing: "how the view changes at a cut" };
+  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", talking_pause: "pauses in the talking", covered_text: "where the captions sit", same_framing: "how the view changes at a cut", lighting_whiplash: "the light from shot to shot" };
   const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
   const card = (v, shows) => ({ id: v.id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${v.id}`, shows });
 
@@ -270,6 +275,7 @@
     const hook = video.opening ? globalThis.HOOK.report(video.opening, library) : null;
     const viewers = video.retention ? globalThis.RETENTION.report(video, signals?.flags || [], video.retention) : null;
     const steps = withDrops(fixes(video, d, signals, bench, library, hook), viewers).map((f, i) => ({ priority: i + 1, ...f }));
+    const steady = globalThis.FRAMING?.rows(video)?.steady.length;
     const keep = [
       ...(d ? ["hook", "pacing"].filter((k) => d[k].score >= FINE).map((k) => `${k === "hook" ? "The speed of your opening" : "How often you cut"}: ${d[k].score} out of 100, so it needs no more speed.`) : []),
       ...(signals?.sound?.hook && !signals.sound.quiet.length ? ["The sound has no dead air."] : []),
@@ -277,6 +283,8 @@
       ...(clear(video) ? ["The text stays clear of the buttons of TikTok, Reels and Shorts, by our estimate."] : []),
       ...(signals?.motion.length && !signals.still.length ? ["The picture never stays still for over 4 seconds."] : []),
       ...(video.framing && video.cuts.length > 1 && !video.framing.runs.length ? ["We found no 3 shots in a row with the same framing."] : []),
+      ...(steady ? [`${count(steady, "row")} of shots ${steady === 1 ? "keeps" : "keep"} one steady view. In a lively 9:16 video that is easy to follow, so it needs no change. Do not slide the crop to break it up.`] : []),
+      ...(video.light && video.cuts.length > 2 && !video.light.length ? ["The light does not jump back and forth between the shots."] : []),
     ];
     const do_first = steps.length ? `${steps[0].title}. ${steps[0].action}` : null;
     const summary = steps.length ? `${count(steps.length, "thing")} to look at, the first one first.` : signals ? "We measured no problem to fix. The numbers can't judge the idea or the story." : "The cuts show no gap. The sound and the movement were not measured.";

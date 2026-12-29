@@ -11,12 +11,12 @@
   const total = (list) => list.reduce((sum, q) => sum + q.to - q.from, 0);
 
   // A whole measured video: { name, seconds, cuts, motion, still, focus, safe, sound }. sound is null without sound.
-  // Whatever is undefined was not measured: a saved pack from before focus.js has no focus, one from before safe.js has no safe, one from before framing.js has no framing, and a typed list of cuts has only cuts.
+  // Whatever is undefined was not measured: a saved pack from before focus.js has no focus, one from before safe.js has no safe, one from before framing.js has no framing, one from before light.js has no light, and a typed list of cuts has only cuts.
   async function file(source, onProgress = () => {}) {
-    const { seconds, cuts, motion, still, framing, focus, safe } = await M.file(source, (part) => onProgress(part * 0.95));
+    const { seconds, cuts, motion, still, framing, light, focus, safe } = await M.file(source, (part) => onProgress(part * 0.95));
     const sound = await S.file(source, seconds);
     onProgress(1);
-    return { name: source.name || "Video", seconds, cuts, motion, still, framing, focus, safe, sound };
+    return { name: source.name || "Video", seconds, cuts, motion, still, framing, light, focus, safe, sound };
   }
 
   // The usual movement: the middle of all steps, without the ones where a cut falls.
@@ -81,10 +81,13 @@
         fix: flat === "low" ? "Start on a louder moment, or turn the first words up." : "Let one thing stand out early: the first word, a hit, or the start of the music." });
     }
     for (const s of v.still || []) out.push({ kind: "still", at: s.from, to: s.to, title: `Nothing moves for ${sec(s.to - s.from)}`, text: "The picture stays the same: no cut, no zoom and no new caption.", fix: "Cut to another shot, zoom in slowly, or put new text on the screen." });
-    for (const r of v.framing?.runs || []) {
+    for (const r of v.light || []) out.push({ kind: "light", at: r.from, to: r.to, title: `The light jumps back and forth for ${r.levels.length} shots`, text: `Bright and dark take turns at every cut. How light the shots are, from 0 to 100: ${r.levels.join(", ")}.`,
+      fix: "Give shots of the same place and time the same light. If every jump goes to another place or time in the story, leave it." });
+    const tall = Boolean(v.safe);
+    for (const r of globalThis.FRAMING?.rows(v)?.look || []) {
       const change = globalThis.FRAMING.starts(r, v.cuts);
       out.push({ kind: "framing", at: r.from, to: r.to, title: `${r.shots} shots in a row with the same framing`, text: `The camera view stays almost the same through ${count(r.shots - 1, "cut")}, by our estimate.`,
-        fix: `Change the view in the shot${change.length === 1 ? "" : "s"} at ${and(change.map(sec))}: go closer, go wider or use another angle. If the same view is on purpose, leave it.` });
+        fix: tall ? "Show something new: another moment, place or thing. Sliding the crop or changing the light is no new view. If the same view is on purpose, leave it." : `Change the view in the shot${change.length === 1 ? "" : "s"} at ${and(change.map(sec))}: go closer, go wider or use another angle. If the same view is on purpose, leave it.` });
     }
     for (const m of globalThis.SAFE.check(v.safe)?.moments || []) out.push({ kind: "covered", at: m.from, to: m.to, title: "Text where the app puts its own things",
       text: `${and(m.apps.map((id) => globalThis.SAFE.APPS[id].name))} would put ${and(m.under.map((n) => UNDER[n]))} on your text here, by our estimate.`, fix: move(m.under) });
@@ -101,9 +104,9 @@
   // Everything the page and the report files need. null when only the cuts are known.
   function report(v, pack = null) {
     if (v.sound === undefined && !v.motion) return null;
-    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.framing !== undefined && { framing: v.framing }), ...(v.focus !== undefined && { focus: v.focus }), ...(v.safe !== undefined && { safe: v.safe }) };
+    return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.framing !== undefined && { framing: v.framing }), ...(v.light !== undefined && { light: v.light }), ...(v.focus !== undefined && { focus: v.focus }), ...(v.safe !== undefined && { safe: v.safe }) };
   }
 
-  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not dead air. With a transcript we also point at every pause of 1.5 seconds or more. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The same framing is an estimate: 3 or more shots in a row where the outlines, the busy places and the light sit in the same spots. It misses about 1 in 4 repeats, and it can't know if you did it on purpose. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
+  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not dead air. With a transcript we also point at every pause of 1.5 seconds or more. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The same framing is an estimate: 3 or more shots in a row where the outlines, the busy places and the light sit in the same spots. It misses about 1 in 4 repeats, and it can't know if you did it on purpose. In a 9:16 video such a row is flagged only when it is slow and almost nothing moves, because one steady view is easy to follow. The light jumps when 4 or more short shots in a row flip between bright and dark: we count how light the pictures are, and can't know if the story asks for it. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
   globalThis.SIGNALS = { file, rows, about, beside, flags, move, report, NOTE };
 })();

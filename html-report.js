@@ -56,7 +56,7 @@ main{padding:24px 14px 40px}.two{grid-template-columns:1fr;gap:0}.card{padding:1
   // Cuts, sound, movement and viewers on one time scale. The first 3 seconds and the flagged moments are shaded. longest: the length of the scale, when several videos share it.
   function strip(r, flags, longest = 0) {
     const own = Math.max(num(r.seconds), 0.1), seconds = Math.max(own, num(longest)), wide = round(seconds * 10), x = (t) => round(Math.max(0, Math.min(seconds, num(t))) * 10), cuts = list(r.cuts);
-    const rect = (cls, from, to) => `<rect class="${cls}" x="${x(from)}" y="0" width="${round(x(to) - x(from))}" height="100"/>`, marks = (framing) => flags.filter((f) => framing || f.kind !== "framing").map((f) => rect("mark", f.at, f.to)).join(""); // the same framing is about the cuts, so only their lane shows it
+    const rect = (cls, from, to) => `<rect class="${cls}" x="${x(from)}" y="0" width="${round(x(to) - x(from))}" height="100"/>`, marks = (cuts) => flags.filter((f) => cuts || !["framing", "light"].includes(f.kind)).map((f) => rect("mark", f.at, f.to)).join(""); // the same framing and the light are about the cuts, so only their lane shows it
     const lane = (cls, name, inside) => `<div class="lane ${cls}"><span>${name}</span><svg viewBox="0 0 ${wide} 100" preserveAspectRatio="none" role="img" aria-label="${name}">${rect("open", 0, 3)}${inside}${marks(cls === "cuts")}${own < seconds ? rect("past", own, seconds) : ""}</svg></div>`;
     const curve = (cls, values, height) => `<path class="${cls}" d="M0 100${values.map((v, i) => `L${i} ${round(100 - Math.max(0, Math.min(100, height(num(v)))))}H${i + 1}`).join("")}V100Z"/>`;
     const energy = list(r.signals?.sound?.energy), motion = list(r.signals?.motion), viewers = list((r.next?.retention || r.retention)?.points), top = Math.max(100, ...viewers.map((v) => num(v.percent)));
@@ -184,7 +184,7 @@ ${card("numbers", "Every number", `<table class="grid"><thead><tr><th scope="col
     return shell(esc(r.name || "Your video"), `${clock(r.seconds)} long, ${nextTo(r.pack, r.genre)}.${made(r)}`, `${d ? `<div class="two" id="scores">${score("Hook score", "The first 3 seconds", d.hook, pack)}${score("Pacing score", "The whole video", d.pacing, pack)}</div><div style="margin-top:14px">${p(d.meaning, "soft")}</div>` : `<section class="card" id="scores">${p("There are no scores, because this video was not compared with others.")}</section>`}
 ${card("next", "What to research &amp; fix next", plan(r.next))}
 ${card("strip", "Your edit", strip(r, flags))}
-${card("flags", "Flagged moments", r.signals ? others.map(flag).join("") || p("No dead air, flat opening, long still picture or repeated framing found.") : "")}
+${card("flags", "Flagged moments", r.signals ? others.map(flag).join("") || p("No dead air, flat opening, long still picture, repeated framing or jumping light found.") : "")}
 ${card("safe", "Text and the buttons of the app", safe(r))}
 ${card("signals", "Sound and movement", signals(r.signals, pack))}
 ${card("opening", "Your opening line", opening(r.next?.opening_line))}
