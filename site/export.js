@@ -60,7 +60,7 @@
     const flags = s.flags || [], pack = (s.rows || []).some((r) => r.range !== undefined);
     lines.push(`${level} Sound and movement`, "", `| Part | Your video |${pack ? " Videos in the pack |" : ""}`, `| --- | --- |${pack ? " --- |" : ""}`,
       ...(s.rows || []).map((r) => `| ${text(r.label, true)} | ${text(r.show, true)} |${pack ? ` ${text(r.range, true)} |` : ""}`), "");
-    lines.push(`${level} Flagged moments`, "", ...(flags.length ? flags.map((f) => `- **${clock(f.at)} to ${clock(f.to)}: ${text(f.title)}.** ${text(f.text)} Tip: ${text(f.fix)}`) : ["No dead air, flat opening, long still picture, repeated framing or covered text found."]), "");
+    lines.push(`${level} Flagged moments`, "", ...(flags.length ? flags.map((f) => `- **${clock(f.at)} to ${clock(f.to)}: ${text(f.title)}.** ${text(f.text)} Tip: ${text(f.fix)}`) : ["No dead air, flat opening, long still picture, repeated framing, jumping light or covered text found."]), "");
     lines.push(text(globalThis.SIGNALS?.NOTE || ""), "");
   }
 
@@ -132,7 +132,7 @@
     rows: (s.rows || []).map((r) => ({ key: r.key, label: r.label, value: r.value ?? null, show: r.show, ...(r.range !== undefined && { range: r.range }) })),
     flags: (s.flags || []).map((f) => ({ kind: f.kind, at: f.at, to: f.to, title: f.title, text: f.text, tip: f.fix })),
     sound: s.sound ? { lufs: s.sound.lufs, dead_air: spans(s.sound.quiet), opening: s.sound.hook ? { ...s.sound.hook } : null, energy: numbers(s.sound.energy) } : null,
-    motion: numbers(s.motion), still: spans(s.still), ...(s.framing && { framing: { same: s.framing.same, runs: s.framing.runs.map(({ from, to, shots }) => ({ from, to, shots })) } }), ...(s.focus !== undefined && { focus: s.focus && { ...s.focus } }), ...(s.safe !== undefined && { safe: s.safe && s.safe.map((t) => ({ ...t })) }), curve_step_seconds: 0.1, about: globalThis.SIGNALS?.NOTE ?? null,
+    motion: numbers(s.motion), still: spans(s.still), ...(s.framing && { framing: { same: s.framing.same, runs: s.framing.runs.map(({ from, to, shots }) => ({ from, to, shots })) } }), ...(s.light && { light: s.light.map(({ from, to, levels }) => ({ from, to, levels: [...levels] })) }), ...(s.focus !== undefined && { focus: s.focus && { ...s.focus } }), ...(s.safe !== undefined && { safe: s.safe && s.safe.map((t) => ({ ...t })) }), curve_step_seconds: 0.1, about: globalThis.SIGNALS?.NOTE ?? null,
   });
   const diagnosis = (d) => !d ? null : ({
     genre: d.genre, ...(d.pack && { pack: d.pack }), seconds: d.seconds, cuts: numbers(d.cuts), pool: d.pool, hits: d.hits, others: d.others,

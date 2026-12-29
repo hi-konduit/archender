@@ -136,10 +136,10 @@
     const longest = Math.max(...sides.map((s) => s.v.seconds)), count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
     const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
     const pauses = (s) => s.flags.filter((f) => f.kind === "pause").map((f) => ({ from: f.at, to: f.to })); // only known with a transcript
-    const views = (s) => s.framing?.runs ?? [];
-    const lanes = ({ signals: s }) => (!s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
+    const views = (v) => globalThis.FRAMING.rows(v)?.look ?? [], light = (s) => s.light ?? [];
+    const lanes = ({ signals: s, cuts }) => (!s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
       lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.${pauses(s).length ? ` ${count(pauses(s).length, "pause", "pauses")} in the talking.` : ""}`, [...s.sound.quiet, ...pauses(s)]) : ""),
-      lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.${views(s).length ? ` ${count(views(s).length, "row", "rows")} of shots with the same framing.` : ""}`, [...s.still, ...views(s)].sort((x, y) => x.from - y.from)))]);
+      lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.${views({ ...s, cuts }).length ? ` ${count(views({ ...s, cuts }).length, "row", "rows")} of shots with the same framing.` : ""}${light(s).length ? ` ${count(light(s).length, "row", "rows")} of shots where the light jumps.` : ""}`, [...s.still, ...views({ ...s, cuts }), ...light(s)].sort((x, y) => x.from - y.from)))]);
     const drawn = sides.map((s) => ({ ...s, name: s.v.name, seconds: s.v.seconds, track: UI.el("div", {}, UI.strip({ type: s.type, changes: s.v.cuts, length: s.v.seconds }, longest), ...lanes(s.v)) }));
     const twin = globalThis.TWIN.draw(drawn, longest);
     return { twin, card: UI.el("div", { className: "card vsstrips" }, twin ? twin.node : "", ...drawn.map((s) => UI.el("div", { className: `vsside ${s.type}` },

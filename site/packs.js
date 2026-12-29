@@ -21,6 +21,11 @@
     const runs = spans(f.runs, seconds), whole = (n, low, high) => { need(Number.isInteger(n)); return number(n, low, high); };
     return { same: whole(f.same, 0, cuts.length), runs: runs.map((r, i) => ({ ...r, shots: whole(f.runs[i].shots, 3, cuts.length + 1) })) };
   }
+  // Shots in a row that flip between bright and dark (light.js).
+  function light(list, cuts, seconds) {
+    const runs = spans(list, seconds);
+    return runs.map((r, i) => { const levels = numbers(list[i].levels, 0, 100, cuts.length + 1); need(levels.length >= 4); return { ...r, levels }; });
+  }
   // Where the text sits (safe.js). Rows may overlap in time.
   function places(list, seconds) {
     need(Array.isArray(list) && list.length <= 3000);
@@ -32,6 +37,7 @@
     need(cuts.every((t, i) => !i || t > cuts[i - 1]));
     if (v.motion !== undefined) { out.motion = numbers(v.motion, 0, 100, 2000); out.still = spans(v.still, seconds); }
     if (v.framing !== undefined) out.framing = framing(v.framing, cuts, seconds);
+    if (v.light !== undefined) out.light = light(v.light, cuts, seconds);
     if (v.focus !== undefined) out.focus = v.focus && { back: v.focus.back === null ? null : number(v.focus.back, 0, 100), smear: v.focus.smear === null ? null : number(v.focus.smear, 0, 100) };
     if (v.safe !== undefined) out.safe = v.safe && places(v.safe, seconds);
     if (v.opening) out.opening = globalThis.HOOK.keep(v.opening);
@@ -63,7 +69,7 @@
 
   // Packs made from the real Shorts in the library.
   const STARTERS = [["breakout", "breakouts"], ["famous", "famous creators"]];
-  const measured = ({ seconds, cuts, motion, still, framing, focus, safe, sound }) => ({ seconds, cuts, motion, still, framing, focus, safe, sound });
+  const measured = ({ seconds, cuts, motion, still, framing, light, focus, safe, sound }) => ({ seconds, cuts, motion, still, framing, light, focus, safe, sound });
   const starters = (library) => STARTERS.flatMap(([type, label]) => Object.entries({ story: "Story", business: "Small business", explainer: "Explainer" }).map(([genre, name]) => ({
     id: `starter-${genre}-${type}`, starter: true, name: `${name}: ${label}`,
     videos: C.measured(genre, library).filter((v) => v.type === type).map((v) => ({ id: v.id, name: v.title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || v.title, creator: v.creator, ...measured(v) })),

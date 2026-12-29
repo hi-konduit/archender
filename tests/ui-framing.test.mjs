@@ -1,11 +1,12 @@
 // Shots in a row with the same framing, in real Chromium. framing-old.webm: 11.5 seconds of our own film small-house, where 3 shots keep one view (the mayor by the sign).
 // framing-new.webm: the same part, made for this test, with a closer view in the last of those 3 shots.
+// framing-wide.webm and framing-wide-new.webm: both, squeezed into a 16:9 picture for this test, because the row is only worth a look in a wide video.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { CHROMIUM, start } from "./browser/chromium.mjs";
 
-const clip = (name) => fileURLToPath(new URL(`browser/${name}`, import.meta.url)), OLD = clip("framing-old.webm"), NEW = clip("framing-new.webm");
+const clip = (name) => fileURLToPath(new URL(`browser/${name}`, import.meta.url)), TALL = clip("framing-old.webm"), OLD = clip("framing-wide.webm"), NEW = clip("framing-wide-new.webm");
 const SKIP = CHROMIUM ? false : "No Chromium on this computer", SIZES = [[1280, 900], [390, 844]];
 let app;
 before(async () => { if (!SKIP) app = await start(); });
@@ -44,12 +45,33 @@ test("the old and the new cut: one row before, none after, and the other way rou
     assert.match(await page.js(part), /Old\s+1 row: 3 shots\s+0:02\.\d[\s\S]*New\s+None/);
     assert.match(await page.js(`document.querySelector(".changed .say").textContent`), /same framing: 3 before, 0 now/);
     assert.doesNotMatch(await page.js(`document.querySelector("[data-part=next]").innerText`), /framing/);
-    assert.match(await page.js(`document.querySelector("[data-row=framing]").innerText`), /more variety/);
+    assert.match(await page.js(`document.querySelector("[data-row=framing]").innerText`), /fewer repeats/);
     await page.click("[data-part=framing] .jump");
     await page.until(`[...document.querySelectorAll(".twin video")].every((v) => Math.abs(v.currentTime - 2.6) < 0.2)`, 5000);
     await clean(page, "#changes");
     await page.click("[data-act=swap]"); await page.click("#changes button.go"); await page.until(`/New\\s+1 row/.test(${part})`, 60000);
     assert.match(await page.js(`document.querySelector("[data-part=next]").innerText`), /Change the framing in a row of 3 shots/);
+    await clean(page, "#changes");
+  }
+});
+
+test("the same row in 9:16 is no flag and no step: the plan says it is fine, and so does the comparison", { skip: SKIP }, async () => {
+  for (const [w, h] of SIZES) {
+    const page = await app.page(w, h), part = `document.querySelector("[data-part=framing]").innerText`;
+    await page.go("#check");
+    await page.file("#file", TALL);
+    await page.click("#check .checkform button.go");
+    await page.until(`/^Done/.test(document.querySelector("#check .checkform .note[role=status]").textContent)`, 45000);
+    assert.equal(await page.js(`document.querySelectorAll("[data-flag=framing], .flagspan.framing").length`), 0);
+    assert.match(await page.js(`document.querySelector("[data-row=framing]").innerText`), /% of the cuts/, "the number stays");
+    assert.doesNotMatch(await page.js(`document.querySelector(".next .fixes").innerText`), /Change the framing/);
+    assert.match(await page.js(`document.querySelector(".next").textContent`), /1 row of shots keeps one steady view[\s\S]*Do not slide the crop/);
+    await clean(page, "#check");
+    await page.go("#changes");
+    await page.file("#ch-old", TALL); await page.file("#ch-new", clip("framing-new.webm"));
+    await page.click("#changes button.go");
+    await page.until(`/^Done/.test(document.querySelector("#changes .checkform .note[role=status]").textContent)`, 60000);
+    assert.match(await page.js(part), /None to change\. 1 row with one steady view, which is fine in 9:16/);
     await clean(page, "#changes");
   }
 });

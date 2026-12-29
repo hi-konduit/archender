@@ -67,7 +67,7 @@ test("the step is in the top 3: after the measured problems and before the other
 test("old cut and new cut: both sides, the summary, and never called fixed or a problem", () => {
   const d = CHANGES.changes(video({ framing: STUCK }), video({ name: "new.mp4" })), back = CHANGES.changes(video(), video({ framing: STUCK }));
   assert.deepEqual(d.framing, { old: STUCK.runs, new: [] }); assert.deepEqual([d.improved, d.got_worse], [[], []]);
-  assert.match(d.summary, /same framing: 4 before, 0 now/); assert.match(d.numbers.find((r) => r.key === "framing").show, /-30 points, more variety/);
+  assert.match(d.summary, /same framing: 4 before, 0 now/); assert.match(d.numbers.find((r) => r.key === "framing").show, /-30 points, fewer repeats/);
   assert.equal(back.next_fixes[0].title, "Change the framing in a row of 4 shots");
   assert.match(CHANGES.markdown(d), /## Shots with the same framing[\s\S]*\| 4 s to 12 s \(4 shots\) \| None \|/);
   const page = EXPORT.html({ kind: "diff", diff: d, videos: [video({ framing: STUCK }), video()] });
