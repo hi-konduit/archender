@@ -135,8 +135,9 @@
   function edits(sides) {
     const longest = Math.max(...sides.map((s) => s.v.seconds)), count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
     const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
+    const pauses = (s) => s.flags.filter((f) => f.kind === "pause").map((f) => ({ from: f.at, to: f.to })); // only known with a transcript
     const lanes = ({ signals: s }) => (!s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
-      lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.`, s.sound.quiet) : ""),
+      lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.${pauses(s).length ? ` ${count(pauses(s).length, "pause", "pauses")} in the talking.` : ""}`, [...s.sound.quiet, ...pauses(s)]) : ""),
       lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]);
     const drawn = sides.map((s) => ({ ...s, name: s.v.name, seconds: s.v.seconds, track: UI.el("div", {}, UI.strip({ type: s.type, changes: s.v.cuts, length: s.v.seconds }, longest), ...lanes(s.v)) }));
     const twin = globalThis.TWIN.draw(drawn, longest);

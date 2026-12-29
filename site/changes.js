@@ -50,12 +50,20 @@
     });
   }
 
+  // Where nothing can be heard and where nobody talks. null: not known, because there is no sound to judge, or no transcript with times.
+  function silences(v) {
+    const of = (kind) => v.flags.filter((f) => f.kind === kind).map((f) => ({ from: round1(f.at), to: round1(f.to) })), stops = globalThis.HOOK.stops(v.opening, v.seconds);
+    return { dead_air: v.sound?.hook ? of("dead") : null, pauses: stops ? of("pause") : null, ...(stops && { pauses_are_estimates: stops.times === "line" }) };
+  }
+  const MOST = 3; // steps named in a comparison
+
   // before and after: measured videos (signals.js or films.mjs). bench: what the scores stand next to: a kind of real Shorts, a pack (packs.js), or null for no scores.
   function changes(before, after, bench = "story") {
     const pack = bench && typeof bench === "object" ? bench : null, kind = pack ? null : bench || null;
     const with_flags = (v) => ({ ...v, flags: SIGNALS.report(v)?.flags || [] }), a = with_flags(before), b = with_flags(after);
     const problems = PROBLEMS.map((p) => problem(p, a, b)), rows = numbers(before, after, bench), of = (...results) => problems.filter((p) => results.includes(p.result));
-    const good = of("fixed", "smaller"), bad = of("new", "bigger"), open_ = of("same", "smaller", "bigger", "new"), first = NEXT.plan(after, bench, L).fixes.find((f) => f.kind === "problem");
+    const good = of("fixed", "smaller"), bad = of("new", "bigger"), open_ = of("same", "smaller", "bigger", "new"), steps = NEXT.plan(after, bench, L).fixes, first = steps.find((f) => f.kind === "problem");
+    const fix = ({ title, kind, moments, fact, action, ask_first }) => ({ title, kind, moments: moments.map((m) => ({ from: round1(m.from), to: round1(m.to ?? m.from) })), fact, action, ask_first });
     const say = (group, result, words) => { const n = group.filter((p) => p.result === result).length; return n ? (result === "new" ? count(n, "new problem") : `${count(n, "problem")} ${words}`) : null; };
     const parts = [say(good, "fixed", "fixed"), say(good, "smaller", "smaller"), say(bad, "new"), say(bad, "bigger", "bigger")].filter(Boolean), score = (key) => rows.find((r) => r.key === key), quiet = ["same", "about the same"];
     const speed = ["hook", "pacing"].map(score).filter(Boolean).map((r) => `${r.label}: ${r.old.value} to ${r.new.value}${r.old.value === r.new.value ? ", the same" : ""}.`).join(" ");
@@ -64,19 +72,32 @@
     return { kind, ...(pack && { pack: pack.name }), compared_with: pack ? `the videos in “${pack.name}”` : kind ? `our measured ${E.GENRES[kind].name}` : null, old: side(before), new: side(after),
       summary: `${same ? "We measured no real difference between these two files." : `${parts.length ? list(parts) : "No measured problem changed"}.`} ${speed}`.trim(),
       improved: good.map((p) => p.key), got_worse: bad.map((p) => p.key), still_open: open_.map((p) => p.key), cannot_tell: of("unknown").map((p) => p.key), problems, numbers: rows,
-      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, about: ABOUT };
+      next_fix: first ? { title: first.title, fact: first.fact, action: first.action, ask_first: first.ask_first } : null, next_fixes: steps.slice(0, MOST).map(fix), more_fixes: Math.max(0, steps.length - MOST), silences: { old: silences(a), new: silences(b) }, about: ABOUT };
   }
 
   const RESULT = { fixed: "Fixed", smaller: "Smaller", bigger: "Bigger", new: "New problem", same: "Still there", unknown: "Can't tell" };
+  // Words shared by the page, the web page report and the Markdown file.
+  const KIND = { problem: "Measured problem", choice: "Your choice" };
+  const NONE_LEFT = "No measured problem is left. The numbers can't judge the idea or the story.";
+  const fixesOf = (d) => d.next_fixes ?? (d.next_fix ? [{ kind: "problem", moments: [], ...d.next_fix }] : []); // a report from before 3.5.1 has only one
+  const moreFixes = (d) => (d.more_fixes ? `${count(d.more_fixes, "more step")} in the full check of the new cut.` : "");
+  const SILENCES = [["dead_air", "Dead air", "No sound to judge"], ["pauses", "Pauses in the talking", "No transcript, so not checked"]];
+  // One row for each kind of silence: { label, old, new }, each side { moments, none: what to say without moments }.
+  const silenceRows = (d) => (!d.silences ? [] : SILENCES.map(([key, label, unknown]) => { const side = (s) => ({ moments: s?.[key] ?? [], none: s?.[key] ? "None" : unknown }); return { key, label: key === "pauses" && (d.silences.old?.pauses_are_estimates || d.silences.new?.pauses_are_estimates) ? `${label}, estimate` : label, old: side(d.silences.old), new: side(d.silences.new) }; }));
+  const SILENCE_NOTE = `Dead air is over 0.6 seconds with almost no sound. A pause in the talking is ${globalThis.HOOK.LONG} seconds or more without a word while there is still sound. Either can be on purpose.`;
   function markdown(d) {
-    const times = (m) => m.map((x) => `${x.from} s to ${x.to} s`).join("; ");
+    const span = (x) => (x.to > x.from ? `${x.from} s to ${x.to} s` : `${x.from} s`), times = (m) => m.map(span).join("; "), fixes = fixesOf(d), rows = silenceRows(d);
+    const quiet = (s) => (s.moments.length ? times(s.moments) : s.none);
     const line = (p) => `- **${RESULT[p.result]}: ${p.label}.** Old: ${p.old.show}${p.old.moments.length ? ` (at ${times(p.old.moments)})` : ""}. New: ${p.new.show}${p.new.moments.length ? ` (at ${times(p.new.moments)})` : ""}.${p.note ? ` ${p.note}` : ""}`;
     const part = (title, ...results) => { const found = d.problems.filter((p) => results.includes(p.result)); return [`## ${title}`, "", ...(found.length ? found.map(line) : ["- Nothing."]), ""]; };
     return ["# ArchEnder: old cut and new cut", "", `- Old: ${cell(d.old.name)}`, `- New: ${cell(d.new.name)}`, `- Scores: ${d.compared_with ? `next to ${cell(d.compared_with)}` : "none, because nothing was chosen to compare with"}.${d.assumed_kind ? ` ${d.assumed_kind}` : ""}`, "", `**${d.summary}**`, "",
+      `## Fix next in the new cut${fixes.length ? `: ${count(fixes.length, "step")}, in this order` : ""}`, "", ...(fixes.some((f) => f.kind === "problem") ? [] : [NONE_LEFT, ""]),
+      ...fixes.flatMap((f, i) => [`${i + 1}. **${cell(f.title)}** (${KIND[f.kind].toLowerCase()}${f.moments.length ? `, at ${times(f.moments)}` : ""})`, `   - Measured: ${cell(f.fact)}`, ...(f.ask_first ? [`   - Ask first: ${cell(f.ask_first)}`] : []), `   - Do: ${cell(f.action)}`]), ...(fixes.length ? [""] : []), ...(d.more_fixes ? [moreFixes(d), ""] : []),
+      ...(rows.length ? ["## Silent moments and pauses", "", "| | Old | New |", "| --- | --- | --- |", ...rows.map((r) => `| ${r.label} | ${quiet(r.old)} | ${quiet(r.new)} |`), "", SILENCE_NOTE, ""] : []),
       ...part("What improved", "fixed", "smaller"), ...part("What got worse", "new", "bigger"), ...(d.problems.some((p) => ["same", "unknown"].includes(p.result)) ? part("Still open", "same", "unknown") : []),
       "## Every number", "", "| Measure | Old | New | Change |", "| --- | --- | --- | --- |", ...d.numbers.map((r) => `| ${r.label} | ${r.old.show} | ${r.new.show} | ${r.show} |`), "",
-      "## Next fix in the new cut", "", d.next_fix ? `**${d.next_fix.title}.** ${cell(d.next_fix.fact)} ${cell(d.next_fix.action)}${d.next_fix.ask_first ? ` Ask first: ${d.next_fix.ask_first}` : ""}` : "No measured problem is left. The numbers can't judge the idea or the story.", "", d.about, ""].join("\n");
+      d.about, ""].join("\n");
   }
 
-  globalThis.CHANGES = { changes, markdown, cell, RESULT };
+  globalThis.CHANGES = { changes, markdown, cell, fixesOf, moreFixes, silenceRows, RESULT, KIND, NONE_LEFT, SILENCE_NOTE };
 })();

@@ -212,6 +212,9 @@ async function connect(wsUrl, targetId, base) {
 
 const KEYS = {
   Enter: { key: "Enter", code: "Enter", vk: 13, text: "\r" },
+  Space: { key: " ", code: "Space", vk: 32, text: " " },
+  Left: { key: "ArrowLeft", code: "ArrowLeft", vk: 37 }, Right: { key: "ArrowRight", code: "ArrowRight", vk: 39 },
+  ...Object.fromEntries(["j", "k", "l"].map((k) => [k, { key: k, code: `Key${k.toUpperCase()}`, vk: k.toUpperCase().charCodeAt(0), text: k }])), ...Object.fromEntries(["1", "2", "3"].map((k) => [k, { key: k, code: `Digit${k}`, vk: k.charCodeAt(0), text: k }])),
   Tab: { key: "Tab", code: "Tab", vk: 9 },
   Escape: { key: "Escape", code: "Escape", vk: 27 },
 };

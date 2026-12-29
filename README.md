@@ -76,7 +76,7 @@ It has four tools, and none of them needs a key:
 
 - `what_next` gives the plan for a video file, a saved JSON report, or a length and a list of cuts. It also takes your retention numbers, your first line (`line`) and a transcript (`transcript`).
 - `compare_videos` puts 2 to 5 videos or saved reports in order. It also takes a transcript for each (`transcripts`).
-- `diff_videos` says what changed between an old cut (`old`) and a new cut (`new`).
+- `diff_videos` says what changed between an old cut (`old`) and a new cut (`new`), and names up to 3 next fixes. It also takes a transcript for each (`transcripts`).
 - `ask_library` answers a question from the counted videos.
 
 The same plan in your terminal, with or without what you say:
@@ -113,9 +113,22 @@ Under **Check mine**, choose **Old and new cut** and give both versions. Compare
 node archender.mjs diff old.mp4 new.mp4 --kind story
 ```
 
+The report starts with up to 3 things to fix next in the new cut, each with its times, and the silent moments of both cuts. Add `--transcript old.srt --transcript new.srt` (or choose the files on the page) to find pauses in the talking too.
+
 This tells you if your edit helped. It checks five measured problems: missing sound, dead air, a flat opening sound, a picture that stands still, and text under the buttons of TikTok, Reels or Shorts. Each one is fixed, smaller, bigger, new, or still there. When something can't be measured in the new version, it says "Can't tell" and never "Fixed".
 
 Below that is every number before and after: the scores, the cuts, the loudness, the opening sound, the movement, the soft background and the motion blur. A higher score is called faster, not better. `--json` and `--html report.html` work here too. Without `--kind` the terminal puts the scores next to story videos.
+
+**Keys for the two players.** Press a video first, or go to the player with Tab. The keys work only there, so they never get in the way of the rest of the page.
+
+| Key | What it does |
+| --- | --- |
+| `Space` or `K` | Play or pause both |
+| `J` and `L` | 1 second back or forward |
+| `←` and `→` | 1 frame back or forward |
+| `1`, `2`, `3` | Sound of the old cut, of the new cut, or off |
+
+A browser does not say how many frames a video has, so one frame here is always 1/30 of a second.
 
 ## Reference packs
 

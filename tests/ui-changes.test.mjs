@@ -2,7 +2,7 @@
 // clip.webm: 8 seconds, cuts at 1, 2.5 and 6, no sound track. sound.webm: 12 seconds, cuts at 2, 4 and 10, still from 4 to 10, silent from 6 to 7.5.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ after(async () => { if (app) await app.close(); if (work) rmSync(work, { recursi
 const say = `document.querySelector("#changes .checkform .note[role=status]").textContent`;
 const times = `[...document.querySelectorAll(".twin video")].map((v) => v.currentTime)`, lines = `[...document.querySelectorAll(".twinline")].map((l) => parseFloat(l.style.left))`;
 const near = (a, b, by = 0.1) => assert.ok(Math.abs(a - b) <= by, `${a} is not near ${b}`);
-const clean = async (page, id) => { assert.ok(await page.js(`document.documentElement.scrollWidth <= innerWidth`), "no sideways scroll"); assert.doesNotMatch(await page.js(`document.querySelector("${id}").innerText`), /undefined|NaN|\[object|null/); assert.deepEqual(page.errors, []); };
+const clean = async (page, id) => { assert.ok(await page.js(`document.documentElement.scrollWidth <= ${parseInt(page.name)}`), "no sideways scroll"); assert.doesNotMatch(await page.js(`document.querySelector("${id}").innerText`), /undefined|NaN|\[object|null/); assert.deepEqual(page.errors, []); };
 
 test("old and new cut: what is fixed and new, a jump, a swap and the saved report", { skip: SKIP }, async () => {
   for (const [w, h] of [[1280, 900], [390, 844]]) {
@@ -50,7 +50,7 @@ test("old and new cut: what is fixed and new, a jump, a swap and the saved repor
     for (const [kind, want] of [["html", /Every number/], ["md", /old cut and new cut/], ["json", /"kind": "diff"/]]) {
       await page.click(`#changes [data-export=${kind}]`);
       const file = join(down, await page.until(`(document.querySelector("#changes .export-say").textContent.match(/^Saved (archender-diff-.*\\.${kind})\\.$/) || [])[1]`, 5000));
-      for (let i = 0; i < 100 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 100 && !(existsSync(file) && statSync(file).size); i++) await new Promise((r) => setTimeout(r, 50));
       assert.match(readFileSync(file, "utf8"), want);
     }
   }
@@ -92,6 +92,43 @@ test("two players: they start together, stay together, wait at the end, and only
   await page.go("#library");
   await page.until(`${paused}.every(Boolean)`, 3000);
   await clean(page, "#versus");
+});
+
+test("the keys: play, jump, one frame, sound, and nothing while the focus is elsewhere", { skip: SKIP }, async () => {
+  const page = await app.page(1280, 900), srt = join(work, "talk.srt"), playing = `[...document.querySelectorAll(".twin video")].map((v) => !v.paused)`, muted = `[...document.querySelectorAll(".twin video")].map((v) => v.muted)`, all = (t, by = 0.05) => page.until(`${times}.every((x) => Math.abs(x - ${t}) < ${by})`, 5000);
+  writeFileSync(srt, "1\n00:00:00,100 --> 00:00:01,500\nOpen the door.\n\n2\n00:00:03,500 --> 00:00:05,000\nNow run.\n");
+  await page.go("#changes");
+  await page.file("#ch-old", LOUD); await page.file("#ch-new", CLIP);
+  await page.js(`document.querySelector(".changesaid").open = true`); await page.file("#ch-said-new", srt);
+  await page.click("#changes button.go");
+  await page.until(`/^Done/.test(${say})`, 30000);
+  assert.notEqual(await page.js(`getComputedStyle(document.querySelector(".twinkeys")).display`), "none", "a computer shows the keys");
+  assert.match(await page.js(`document.querySelector("[data-silence=pauses]").innerText`), /not checked[\s\S]*0:01/);
+  assert.ok(await page.js(`document.querySelectorAll("#changes .nextlist li").length <= 3`));
+  await page.until(`[...document.querySelectorAll(".twin video")].every((v) => v.readyState > 1)`, 5000);
+  await page.js(`document.activeElement.blur()`);
+  await page.key("l"); await page.key("2");
+  assert.deepEqual([await page.js(times), await page.js(muted)], [[0, 0], [false, true]], "the page keeps its keys");
+  await page.click(".twinframe video");
+  await page.key("l"); await page.key("l"); await page.key("l"); await all(3);
+  await page.key("j"); await all(2);
+  await page.key("Right"); await all(2 + 1 / 30, 0.01);
+  await page.key("Left"); await all(2, 0.01);
+  await page.key("2"); assert.deepEqual(await page.js(muted), [true, false]);
+  await page.key("3"); assert.deepEqual(await page.js(muted), [true, true]);
+  await page.click("[data-hear=Old]"); assert.deepEqual(await page.js(muted), [false, true]);
+  const top = await page.js("scrollY");
+  await page.key("Space"); await page.until(`${playing}.every(Boolean)`, 5000); // after a mouse press on a sound button Space still plays
+  await page.key("l"); await page.until(`${times}.every((t) => t > 3) && ${playing}.every(Boolean)`, 5000);
+  await page.key("k"); await page.until(`!${playing}.some(Boolean)`, 5000);
+  assert.equal(await page.js("scrollY"), top, "Space does not scroll");
+  // The play button itself: Space presses it once, not twice.
+  await page.js(`document.querySelector(".twin [data-act=play]").focus()`);
+  await page.key("Space"); await page.until(`${playing}.every(Boolean)`, 5000); await page.key("Right"); await page.until(`!${playing}.some(Boolean)`, 5000);
+  await page.js(`document.querySelector(".twin input").focus()`); await page.key("1"); assert.deepEqual(await page.js(muted), [false, true]);
+  await page.js(`document.querySelector("#ch-bench").focus()`); const t = await page.js(times); await page.key("j"); assert.deepEqual(await page.js(times), t);
+  await page.click("[data-silence=pauses] .jump"); await all(1.5); await page.key("l"); await all(2.5);
+  await clean(page, "#changes");
 });
 
 test("a library video has no file: one player, two lines", { skip: SKIP }, async () => {
