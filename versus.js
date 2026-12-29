@@ -136,9 +136,10 @@
     const longest = Math.max(...sides.map((s) => s.v.seconds)), count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
     const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
     const pauses = (s) => s.flags.filter((f) => f.kind === "pause").map((f) => ({ from: f.at, to: f.to })); // only known with a transcript
+    const views = (s) => s.framing?.runs ?? [];
     const lanes = ({ signals: s }) => (!s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
       lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.${pauses(s).length ? ` ${count(pauses(s).length, "pause", "pauses")} in the talking.` : ""}`, [...s.sound.quiet, ...pauses(s)]) : ""),
-      lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]);
+      lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.${views(s).length ? ` ${count(views(s).length, "row", "rows")} of shots with the same framing.` : ""}`, [...s.still, ...views(s)].sort((x, y) => x.from - y.from)))]);
     const drawn = sides.map((s) => ({ ...s, name: s.v.name, seconds: s.v.seconds, track: UI.el("div", {}, UI.strip({ type: s.type, changes: s.v.cuts, length: s.v.seconds }, longest), ...lanes(s.v)) }));
     const twin = globalThis.TWIN.draw(drawn, longest);
     return { twin, card: UI.el("div", { className: "card vsstrips" }, twin ? twin.node : "", ...drawn.map((s) => UI.el("div", { className: `vsside ${s.type}` },
@@ -160,7 +161,7 @@
     const keep = panel ? UI.el("div", { className: "card" }, UI.el("h2", {}, "Keep this report"), UI.el("p", {}, "The file is made on this computer. Nothing is uploaded."),
       panel.exports({ kind: "versus", made: today(), versus, alone: !useKind })) : "";
     result.replaceChildren(UI.el("div", { className: "versus" },
-      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, `Each line is a cut. Both videos use the same time scale. Press a strip to go to that moment.${[versus.a, versus.b].some((v) => v.signals?.sound?.quiet.length || v.signals?.still.length) ? " The marked parts are dead air, or a picture that stays still." : ""}`),
+      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, `Each line is a cut. Both videos use the same time scale. Press a strip to go to that moment.${[versus.a, versus.b].some((v) => v.signals?.sound?.quiet.length || v.signals?.still.length || v.signals?.framing?.runs.length) ? " The marked parts are dead air, a picture that stays still, or shots in a row with the same framing." : ""}`),
       card,
       UI.el("div", { className: "card" }, UI.el("h2", {}, "Numbers side by side"),
         UI.el("p", { className: "note" }, "The scores compare both videos with the same group. “Faster” means more cuts in the opening or shorter waits, never better."), table),

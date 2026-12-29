@@ -381,9 +381,10 @@
     const url = typeof source === "string" ? source : URL.createObjectURL(source);
     try {
       const { frames, closer, seconds, width, height, looks, texts } = await read(url, onProgress), cuts = findCuts(frames, closer).map((i) => i / RATE);
+      const framing = globalThis.FRAMING?.film(frames, cuts.map((t) => Math.round(t * RATE)), seconds); // shots in a row with the same camera view (framing.js)
       // focus: how soft the picture is (focus.js). null when the video is too small to judge.
       const focus = looks && globalThis.FOCUS.film(looks.map((l) => ({ ...l, moves: globalThis.FOCUS.moves(frames[l.i - 1], frames[l.i]) })), cuts);
-      return { seconds, cuts, width, height, motion: motion(frames), still: stills(frames, seconds), focus, safe: texts && globalThis.SAFE.film(texts, cuts, seconds) }; // safe: where captions sit. null when the video is not 9:16.
+      return { seconds, cuts, width, height, motion: motion(frames), still: stills(frames, seconds), framing, focus, safe: texts && globalThis.SAFE.film(texts, cuts, seconds) }; // safe: where captions sit. null when the video is not 9:16.
     } catch (e) {
       if (!e.why) throw e;
       const head = e.why === BROKEN && source.slice ? new Uint8Array(await source.slice(0, 4).arrayBuffer().catch(() => new ArrayBuffer(0))) : [];

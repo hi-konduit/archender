@@ -24,6 +24,7 @@
     const jumps = (moments) => UI.el("p", { className: "jumps" }, ...moments.slice(0, 6).map((m) => jump(m.from, seek)), moments.length > 6 ? UI.el("span", { className: "note" }, `and ${moments.length - 6} more`) : "");
     const part = (id, title, none, ...results) => { const found = diff.problems.filter((p) => results.includes(p.result));
       return found.length || none ? UI.el("div", { className: "part", "data-part": id }, UI.el("h3", {}, title), found.length ? UI.el("ul", { className: "changelist" }, ...found.map((p) => row(p, seek))) : UI.el("p", {}, none)) : ""; };
+    const views = CHANGES.framingSides(diff);
     const value = (text, more) => UI.el("td", {}, UI.el("span", { className: "vsval" }, text), more ? UI.el("span", { className: "vsfast" }, more) : null);
     result.replaceChildren(UI.el("div", { className: "changed" }, UI.el("h2", { className: "over" }, "What changed"),
       UI.el("div", { className: "card" }, UI.el("p", { className: "say" }, diff.summary),
@@ -34,6 +35,7 @@
         diff.more_fixes ? UI.el("p", { className: "note" }, CHANGES.moreFixes(diff)) : ""),
       UI.el("div", { className: "card", "data-part": "silences" }, UI.el("h2", {}, "Silent moments and pauses"), UI.el("ul", { className: "changelist" }, ...CHANGES.silenceRows(diff).map((r) => UI.el("li", { "data-silence": r.key }, UI.el("p", { className: "changetop" }, UI.el("b", {}, r.label)),
         UI.el("div", { className: "changepair" }, ...[["Old", r.old], ["New", r.new]].map(([name, s]) => UI.el("div", {}, UI.el("span", { className: "note" }, name), s.moments.length ? jumps(s.moments) : UI.el("span", { className: "vsval" }, s.none))))))), UI.el("p", { className: "note" }, CHANGES.SILENCE_NOTE)),
+      views ? UI.el("div", { className: "card", "data-part": "framing" }, UI.el("h2", {}, "Shots with the same framing"), UI.el("div", { className: "changepair" }, ...[["Old", views.old], ["New", views.new]].map(([name, s]) => UI.el("div", {}, UI.el("span", { className: "note" }, name), UI.el("span", { className: "vsval" }, s.text || s.none), s.moments.length ? jumps(s.moments) : ""))), UI.el("p", { className: "note" }, CHANGES.FRAMING_NOTE)) : "",
       UI.el("h2", { className: "over" }, "Watch them together"), UI.el("p", { className: "note over" }, "Both cuts use the same time scale. Press a strip to go to that moment. After a part you cut out, the two no longer show the same scene at the same time."), card,
       UI.el("div", { className: "card" }, UI.el("h2", {}, "Every number"), UI.el("p", { className: "note" }, diff.compared_with ? `The scores stand next to ${diff.compared_with}.` : "You chose no comparison, so there are no scores."),
         UI.el("table", { className: "vstable" }, UI.el("caption", { className: "hidden" }, "The old and the new cut, with the change under the new number"),
