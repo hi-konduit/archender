@@ -85,6 +85,12 @@
     if (hook?.tips.length) add("first_line", "choice", hook.tips.length === 1 ? hook.tips[0].title : "Rewrite the first line", hook.facts.join(" "), hook.tips.map((t) => (hook.tips.length === 1 ? t.text : `${t.title}: ${t.text}`)).join(" "), "Read the new line out loud. A friend should want to know what comes next.",
       { moments: hook.ends === null ? [] : [{ from: Math.min(hook.starts, v.seconds), to: Math.min(hook.ends, v.seconds) }], caution: "This is ordinary writing advice from a list of words. We did not test whether it gets more views." });
 
+    const pause = of("pause");
+    if (pause.length) add("talking_pause", "choice", pause.length === 1 ? "Look at the pause in the talking" : `Look at ${count(pause.length, "pause")} in the talking`,
+      `Nobody talks at ${at(pause)}. The longest pause is ${sec(Math.max(...pause.map((f) => f.to - f.at)))}.${v.opening.times === "line" ? " Your transcript has times for lines, so these times are an estimate." : ""}`,
+      "Watch it. If nothing happens in the picture, cut the pause shorter.", "Only the pauses you want are still flagged.",
+      { moments: pause.map(span), ask_first: "Does the picture tell something in this pause?", caution: "A pause can be good storytelling. We did not test whether shorter pauses get more views." });
+
     if (!d) return out;
     const next = d.pack ? `the videos in “${d.pack}”` : `our breakout ${E.GENRES[d.genre].name}`, middle = (p) => (d.pack ? p.middle : p.hits);
     // A slow edit is not a mistake: say what the library knows about it.
@@ -165,10 +171,12 @@
       shows: (v) => `Movement ${heard(v, "movement")} of the picture` },
     covered_text: { row: "covered", first: 1, most: "keep their text clear", look: "How high the captions sit, and what is still readable under the buttons in the app itself.", search: "safe zone captions Reels TikTok Shorts",
       shows: (v) => `Text under app buttons ${heard(v, "covered")}` },
+    talking_pause: { key: "pause", label: "Longest pause between two words, from YouTube's captions", value: (v) => v.pause ?? null, mine: (v) => globalThis.HOOK.stops(v.opening, v.seconds)?.longest, first: 1, most: "have the shortest pauses", look: "What you see while nobody talks: a face, a move, a new picture, or nothing.", search: "cut pauses talking video jump cut",
+      shows: (v) => `Longest pause ${sec(v.pause)}${v.pause_at === undefined || v.pause_at === null ? "" : ` at ${clock(v.pause_at)}`}` },
     first_line: { look: "The first line, and what question it leaves open.", search: "short video first line hook writing",
       shows: (v) => (v.line ? `First line: “${v.line.length > 110 ? `${v.line.slice(0, v.line.slice(0, 110).lastIndexOf(" "))}…` : v.line}”` : "") },
   };
-  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", covered_text: "where the captions sit" };
+  const WORDS = { hook_pacing: "the first cut", pacing: "how often the picture changes", still_picture: "long still shots", silence: "silent gaps", opening_sound: "the sound of the opening", loudness: "loudness", movement: "movement inside a shot", first_line: "the first line", talking_pause: "pauses in the talking", covered_text: "where the captions sit" };
   const isHit = (v) => v.type === "breakout", isOther = (v) => v.type === "normal" || v.type === "flop";
   const card = (v, shows) => ({ id: v.id, title: v.title, creator: v.creator, type: v.type, genre: v.genre, times_normal: v.times_normal, link: `https://www.youtube.com/shorts/${v.id}`, shows });
 
@@ -177,7 +185,7 @@
     const all = Object.keys(E.GENRES).filter((g) => !genre || g === genre).flatMap((g) => C.measured(g, library));
     const of = (is) => all.filter(is).map(s.value).filter((n) => n !== null).sort((a, b) => a - b), hits = of(isHit), others = of(isOther);
     if (!hits.length || !others.length) return "";
-    const mine = s.row ? signals?.rows.find((r) => r.key === s.row) : { value: 0, show: s.key === "first_change" && !v.cuts.length ? "no cuts" : sec(M.features(v)[s.key]) };
+    const stop = s.mine?.(v), mine = s.mine ? stop && { value: 0, show: sec(stop.to - stop.from) } : s.row ? signals?.rows.find((r) => r.key === s.row) : { value: 0, show: s.key === "first_change" && !v.cuts.length ? "no cuts" : sec(M.features(v)[s.key]) };
     const own = mine && mine.value !== null ? ` Yours: ${mine.show}.` : "", luck = genre ? library.measured[s.row ? "signals" : "stats"]?.[genre]?.[s.row || s.key]?.luck : null;
     const name = genre ? `breakout ${E.GENRES[genre].name}` : "breakouts of all kinds";
     return `${s.label}. Our ${hits.length} ${name}: middle ${s.format(C.middle(hits))}, from ${s.format(hits[0])} to ${s.format(hits.at(-1))}. The ${others.length} normal videos and flops: middle ${s.format(C.middle(others))}.${C.middle(hits) === C.middle(others) ? " So the two groups do not differ." : typeof luck === "number" ? (luck < E.LINE ? ` The difference between these two groups is a weak hint, no proof: we made ${library.measured.tests} comparisons like it, and one or two come out this big by luck.` : " The difference between these two groups can easily be luck.") : ""}${own}`;
@@ -254,6 +262,7 @@
     const keep = [
       ...(d ? ["hook", "pacing"].filter((k) => d[k].score >= FINE).map((k) => `${k === "hook" ? "The speed of your opening" : "How often you cut"}: ${d[k].score} out of 100, so it needs no more speed.`) : []),
       ...(signals?.sound?.hook && !signals.sound.quiet.length ? ["The sound has no dead air."] : []),
+      ...(globalThis.HOOK.stops(video.opening, video.seconds)?.long.length === 0 ? [`The talking never stops for ${globalThis.HOOK.LONG} seconds or more.`] : []),
       ...(clear(video) ? ["The text stays clear of the buttons of TikTok, Reels and Shorts, by our estimate."] : []),
       ...(signals?.motion.length && !signals.still.length ? ["The picture never stays still for over 4 seconds."] : []),
     ];

@@ -103,6 +103,18 @@
     told();
     return next;
   }
+  // Changes the name or the videos of a saved pack. It stays the same pack, so links to it keep working.
+  async function change(id, { name, videos }) {
+    await ready();
+    const before = own.find((p) => p.id === id);
+    if (!before) throw new Error("This pack is gone. Reload the page.");
+    const next = { ...make(name ?? before.name, videos ?? before.videos, before.made), id, saved: before.saved };
+    if (own.some((p) => p.id !== id && p.name === next.name)) throw new Error("Another pack has this name already.");
+    try { await store("readwrite", (s) => s.put(next)); } catch { if (kept) throw new Error("The change could not be saved. Try again."); }
+    own = own.map((p) => (p.id === id ? next : p));
+    told();
+    return next;
+  }
   async function remove(id) {
     try { await store("readwrite", (s) => s.delete(id)); } catch { if (kept) throw new Error("The pack could not be deleted. Try again."); }
     own = own.filter((p) => p.id !== id);
@@ -115,5 +127,5 @@
     return own.find((p) => p.id === value) || starters(library).find((p) => p.id === value) || null;
   }
 
-  globalThis.PACKS = { LEAST, MOST, NAME, video, make, write, read, starters, ready, save, remove, bench, own: () => own, kept: () => kept };
+  globalThis.PACKS = { LEAST, MOST, NAME, video, make, write, read, starters, ready, save, change, remove, bench, own: () => own, kept: () => kept };
 })();

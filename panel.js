@@ -99,8 +99,8 @@
   }
 
   // The form for what is said. now: { words, times, typed_text } or null. use(data or null) draws the result again.
-  function opening(plan, now, use) {
-    const { el } = globalThis.UI, o = plan.opening_line, id = "said-text", say = el("p", { className: "note", role: "status" });
+  function opening(plan, now, use, seconds) {
+    const { el } = globalThis.UI, stops = globalThis.HOOK.stops(now, seconds), o = plan.opening_line, id = "said-text", say = el("p", { className: "note", role: "status" });
     const text = el("textarea", { id, rows: 3, spellcheck: false, placeholder: "1\n00:00:00,000 --> 00:00:01,700\nIn this town, nobody can lie.", value: now?.typed_text || "" });
     const read = () => { try { use({ ...globalThis.HOOK.read(text.value), typed_text: text.value }); } catch (e) { say.textContent = e.message; } };
     const pick = el("input", { type: "file", id: "said-file", accept: ".srt,.vtt,.json,.txt,text/vtt,application/json,text/plain", className: "hidden", onchange: async () => {
@@ -116,7 +116,7 @@
     return el("section", { className: "card opening-line" }, el("h2", {}, "Your opening line"),
       ...(o ? [el("p", { className: "quote" }, `“${o.line}”`), el("dl", { className: "score-parts" }, fact("Words in the line", String(o.words)),
         fact(timed ? "The line ends at" : "Time at a normal speed", timed ? `${about}${o.ends.toFixed(1)} s` : `about ${o.estimated_seconds} s`), ...(timed ? [fact("Words in the first 3 seconds", String(o.words_in_opening))] : []),
-        fact("Speed in those seconds", o.pace ? `${about}${o.pace.words_per_second} words a second, ${o.pace.words_per_minute} a minute` : "Add times to see it"), fact("Leaves something open", o.opens ? `Yes: “${o.opens.words}”` : "Nothing found")),
+        fact("Speed in those seconds", o.pace ? `${about}${o.pace.words_per_second} words a second, ${o.pace.words_per_minute} a minute` : "Add times to see it"), ...(stops ? [fact("Longest pause in the talking", stops.longest ? `${about}${(stops.longest.to - stops.longest.from).toFixed(1)} s, after “${stops.longest.after}”` : "Under 0.6 s")] : []), fact("Leaves something open", o.opens ? `Yes: “${o.opens.words}”` : "Nothing found")),
         el("p", {}, o.facts.slice(timed ? 2 : 1).join(" ")), o.tips.length ? el("ul", {}, ...o.tips.map((t) => el("li", {}, el("b", {}, `${t.title}. `), t.text))) : el("p", {}, "We found nothing to change by these rules."),
         el("details", { className: "how" }, el("summary", {}, "How this is counted"), el("p", {}, o.about))] : [el("p", {}, "Add what you say in the video. You see how many words fit in the first 3 seconds, how fast you say them, and how to make the line stronger.")]),
       el("details", { className: "how saidform", open: Boolean(now?.typed_text) }, el("summary", {}, "Add your subtitles or a transcript"),
@@ -134,7 +134,7 @@
       const E = globalThis.EXPORT;
       const name = report.kind === "versus"
         ? `${report.versus?.a?.name || "Video A"} vs ${report.versus?.b?.name || "Video B"}`
-        : report.name;
+        : report.kind === "diff" ? `diff ${report.diff.new.name}` : report.name;
       const file = E.filename(name, ext), text = ext === "json" ? E.json(report) : ext === "html" ? E.html(report) : E.markdown(report);
       const url = URL.createObjectURL(new Blob([text], { type: { json: "application/json", html: "text/html" }[ext] || "text/markdown" }));
       const link = el("a", { href: url, download: file });

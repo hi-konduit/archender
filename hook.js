@@ -3,8 +3,9 @@
 (() => {
   const OPENING = 3; // seconds
   const LATE = 0.4; // a first word after this is late
+  const LONG = 1.5; // a pause worth a look. In 25 story videos with a transcript, 6 of the 4,307 gaps between two words were longer than this
   const PAUSE = 0.6; // a silence this long ends a sentence that has no full stop
-  const LONGEST = 40, KEPT = 120; // words in one sentence, and words we keep
+  const LONGEST = 40, KEPT = 120, PAUSES = 400; // words in one sentence, and words and pauses we keep
   const BAD = "I can't read this transcript. Use SRT, VTT, the JSON from Whisper, or plain text.";
   const round1 = (n) => Math.round(n * 10) / 10, round2 = (n) => Math.round(n * 100) / 100;
   const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -52,18 +53,31 @@
     } else if (text.includes("-->")) { words = subtitles(text); times = "line"; }
     else { words = split(text).map((word) => ({ word, from: null, to: null })); times = "none"; }
     if (!words.length) throw new Error(BAD);
-    return keep({ words, times });
+    return keep({ words, times, ...(times !== "none" && { pauses: pauses(words) }) });
+  }
+  // Every stop in the talking, from the end of one word to the start of the next. Read from the whole transcript, before the words are cut down to KEPT.
+  function pauses(words) {
+    const out = [];
+    let last = words[0];
+    for (const w of words.slice(1)) {
+      if (w.from - last.to > PAUSE) out.push({ from: last.to, to: w.from, after: last.word, before: w.word });
+      if (w.to >= last.to) last = w;
+    }
+    return out.slice(0, PAUSES);
   }
   // Checks words that come from a file, and keeps only what we know.
   function keep(o) {
     const no = (bad) => { if (bad) throw new Error(BAD); };
     no(!Array.isArray(o?.words) || !o.words.length || !["word", "line", "none"].includes(o.times));
-    let last = 0;
-    return { times: o.times, words: o.words.slice(0, KEPT).map((w) => {
+    const time = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 36000;
+    let last = 0, end = 0;
+    if (o.pauses !== undefined) no(o.times === "none" || !Array.isArray(o.pauses) || o.pauses.length > PAUSES);
+    const stops = o.pauses?.map((p) => { no(!time(p?.from) || !time(p.to) || p.from < end || p.to <= p.from || ![p.after, p.before].every((w) => typeof w === "string")); end = p.to; return { from: p.from, to: p.to, after: tidy(p.after).slice(0, 60), before: tidy(p.before).slice(0, 60) }; });
+    return { times: o.times, ...(stops && { pauses: stops }), words: o.words.slice(0, KEPT).map((w) => {
       no(typeof w?.word !== "string");
       const word = tidy(w.word).slice(0, 60);
       if (o.times === "none") return { word, from: null, to: null };
-      no(![w.from, w.to].every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 36000) || w.to < w.from || w.from < last - 0.5);
+      no(!time(w.from) || !time(w.to) || w.to < w.from || w.from < last - 0.5);
       last = w.from;
       return { word, from: w.from, to: w.to };
     }) };
@@ -102,6 +116,13 @@
     const mid = (list) => { const s = list.filter((n) => typeof n === "number").sort((a, b) => a - b), i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
     const speeds = L.videos.map((v) => v.speed).filter((n) => typeof n === "number"), lines = L.videos.filter((v) => v.line), hits = lines.filter((v) => v.type === "breakout"), others = lines.filter((v) => ["normal", "flop"].includes(v.type)), opens = (list) => list.filter((v) => open(v.line)).length;
     return { speed: Math.round(mid(speeds)), slowest: Math.min(...speeds), fastest: Math.max(...speeds), speeds: speeds.length, words: mid(hits.map((v) => v.line_words)), hits: hits.length, others: others.length, open_hits: opens(hits), open_others: opens(others) };
+  }
+
+  // The pauses inside a video of this length. null when nobody knows them: plain text has no times, and a report from an older ArchEnder has no pauses.
+  function stops(opening, seconds) {
+    if (!opening?.pauses) return null;
+    const list = opening.pauses.filter((p) => p.from < seconds).map((p) => ({ ...p, to: Math.min(p.to, seconds) }));
+    return { times: opening.times, list, longest: list.reduce((a, b) => (!a || b.to - b.from > a.to - a.from ? b : a), null), long: list.filter((p) => p.to - p.from >= LONG) };
   }
 
   // opening: from read(). Everything the page, the plan and the reports show about the first line.
@@ -143,5 +164,5 @@
       library: lib, about: `${times === "line" ? "Your transcript has times for lines, not for words, so the word times are an estimate. " : ""}The words and times are counted. Whether a line leaves something open is decided by a list of words, so it can be wrong: the program does not understand your line. The same list finds something in ${lib.open_hits} of ${lib.hits} breakouts and ${lib.open_others} of ${lib.others} normal videos and flops in our library, so it is no proof of views. The tips are ordinary writing advice.` };
   }
 
-  globalThis.HOOK = { read, keep, report, OPENING };
+  globalThis.HOOK = { read, keep, report, stops, OPENING, LONG };
 })();
