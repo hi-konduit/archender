@@ -7,7 +7,7 @@ import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync } from 
 import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
-for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "export", "html-report"]) await import(new URL(`site/${name}.js`, import.meta.url));
+for (const name of ["library", "engine", "focus", "safe", "measure", "sound", "hook", "signals", "check", "packs", "report", "retention", "next", "changes", "export", "html-report"]) await import(new URL(`site/${name}.js`, import.meta.url));
 
 const CODE = ["focus.js", "safe.js", "measure.js", "sound.js"], SITE = new URL("site/", import.meta.url);
 const VIDEO = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"], BIGGEST = 5_000_000; // bytes in a saved report

@@ -89,7 +89,7 @@ async function call({ name, arguments: args, _meta }) {
 }
 
 async function answer({ method, params = {} }) {
-  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.4.0" },
+  if (method === "initialize") return { protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "archender", version: "3.5.0" },
     instructions: "ArchEnder measures the edit of short videos. Call what_next, do its fixes in order, and call diff_videos with the old and the new version to see if they worked. Use compare_videos to choose between videos. It counts speed, sound, movement, words and where captions sit. It cannot judge the idea, and it never predicts views." };
   if (method === "ping") return {};
   if (method === "tools/list") return { tools: TOOLS };

@@ -24,7 +24,7 @@
 
   // The small switch under the title, shaped like the pills in .filters.
   const switchLinks = (open) => UI.el("div", { className: "filters switch", role: "navigation", "aria-label": "Check pages" },
-    ...[["check", "Check one video"], ["versus", "Two side by side"], ["packs", "Reference packs"]].map(([p, text]) => UI.el("a", { href: `#${p}`, ...(p === open ? { "aria-current": "page" } : {}) }, text)));
+    ...[["check", "Check one video"], ["versus", "Two side by side"], ["changes", "Old and new cut"], ["packs", "Reference packs"]].map(([p, text]) => UI.el("a", { href: `#${p}`, ...(p === open ? { "aria-current": "page" } : {}) }, text)));
 
   // One file field, like the one on the check page. value = the chosen file.
   function picker(act, inputId, fallback, note) {
@@ -38,7 +38,7 @@
     };
     input.onchange = () => { if (pick.set(input.files[0])) pick.after(); };
     drop.ondragover = drop.ondragleave = pick.over;
-    drop.ondrop = (e) => { e.stopPropagation(); pick.over(e); if (pick.set(e.dataTransfer.files[0])) pick.after(); };
+    drop.ondrop = (e) => { e.stopPropagation(); pick.over(e); if (!input.disabled && pick.set(e.dataTransfer.files[0])) pick.after(); };
     pick.after = () => {};
     return pick;
   }
@@ -117,7 +117,7 @@
         else if (pack) { fromB = pack.videos[Number(packRef.value.slice(at + 1))]; typeB = "normal"; labelB = `From “${pack.name}”`; }
         else { const v = measured(ref); fromB = { name: UI.clean(v.title), ...L.measured.videos[ref] }; typeB = v.type; labelB = TYPE[v.type]; }
         bar.value = 1;
-        paint(result, { a: fromA, b: fromB, typeB, labelB }, useKind);
+        paint(result, { a: fromA, b: fromB, typeB, labelB, files: [first, fileB ? second : null] }, useKind);
         say.textContent = "Done. The comparison is below.";
         if (location.hash === "#versus") result.scrollIntoView({ block: "start" });
       } catch (err) { globalThis.UI.complain(say, err); }
@@ -130,18 +130,27 @@
       UI.el("p", { className: "lead" }, "Put two edits next to each other: your video and a real Short, another file, or a video from a pack."), switchLinks("versus"), form, result);
   }
 
-  // The result, top to bottom: strips on one time scale, the table, the rhythm, the claims, the meaning and the report card.
-  function paint(result, { a, b, typeB, labelB }, useKind) {
-    const versus = R.versus(a, b, useKind, L), longest = Math.max(a.seconds, b.seconds), panel = globalThis.PANEL, meaning = versus.a.diagnosis ?? versus.b.diagnosis;
-    // Sound and movement under the cuts of a side, on the same time scale.
+  // Two edits in one card: the players on top, and a strip with sound and movement for each, on one time scale.
+  // sides: two of { tag, v, type, note, file }. v: { name, seconds, cuts, signals }. Gives { card, twin }: twin is null when there is no file to play.
+  function edits(sides) {
+    const longest = Math.max(...sides.map((s) => s.v.seconds)), count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
     const lane = (name, text, node) => UI.el("div", { className: "vslane", "data-lane": name }, UI.el("span", { className: "lane-name" }, text), node);
-    const lanes = (v) => { const s = v.signals, count = (n, one, many) => `${n || "No"} ${n === 1 ? one : many}`;
-      return !s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
-        lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.`, s.sound.quiet) : ""),
-        lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]; };
-    const side = (tag, v, type, name, note) => UI.el("div", { className: `vsside ${type}` },
-      UI.el("p", { className: "vstop" }, UI.el("span", { className: "pill" }, tag), UI.el("span", { className: "title" }, name)),
-      UI.strip({ type, changes: v.cuts, length: v.seconds }, longest), ...lanes(v), UI.scale(note, `${UI.clock(v.seconds)} long`));
+    const lanes = ({ signals: s }) => (!s ? [UI.el("p", { className: "note vsnone" }, "Sound and movement: not measured.")] : [
+      lane("sound", s.sound ? "Sound" : "Sound: none found", s.sound ? globalThis.TIMELINE.curve("sound", s.sound.energy, longest, `Sound level. ${count(s.sound.quiet.length, "gap", "gaps")} of dead air.`, s.sound.quiet) : ""),
+      lane("motion", "Movement", globalThis.TIMELINE.curve("motion", s.motion, longest, `Movement. ${count(s.still.length, "long still part", "long still parts")}.`, s.still))]);
+    const drawn = sides.map((s) => ({ ...s, name: s.v.name, seconds: s.v.seconds, track: UI.el("div", {}, UI.strip({ type: s.type, changes: s.v.cuts, length: s.v.seconds }, longest), ...lanes(s.v)) }));
+    const twin = globalThis.TWIN.draw(drawn, longest);
+    return { twin, card: UI.el("div", { className: "card vsstrips" }, twin ? twin.node : "", ...drawn.map((s) => UI.el("div", { className: `vsside ${s.type}` },
+      UI.el("p", { className: "vstop" }, UI.el("span", { className: "pill" }, s.tag), UI.el("span", { className: "title" }, s.name)), s.track, UI.scale(s.note, `${UI.clock(s.seconds)} long`)))) };
+  }
+
+  // The result, top to bottom: strips on one time scale, the table, the rhythm, the claims, the meaning and the report card.
+  let playing = null; // the players of the last result
+  function paint(result, { a, b, typeB, labelB, files }, useKind) {
+    const versus = R.versus(a, b, useKind, L), panel = globalThis.PANEL, meaning = versus.a.diagnosis ?? versus.b.diagnosis;
+    playing?.stop();
+    const { card, twin } = edits([{ tag: "A", v: versus.a, type: "mine", note: "", file: files[0] }, { tag: "B", v: versus.b, type: typeB, note: labelB || "", file: files[1] }]);
+    playing = twin;
     const cell = (text, fast) => UI.el("td", {}, UI.el("span", { className: "vsval" }, text), fast ? UI.el("span", { className: "vsfast" }, "Faster") : null);
     const table = UI.el("table", { className: "vstable" },
       UI.el("caption", { className: "hidden" }, "Both videos, one row after the other. “Faster” marks the faster side."),
@@ -150,8 +159,8 @@
     const keep = panel ? UI.el("div", { className: "card" }, UI.el("h2", {}, "Keep this report"), UI.el("p", {}, "The file is made on this computer. Nothing is uploaded."),
       panel.exports({ kind: "versus", made: today(), versus, alone: !useKind })) : "";
     result.replaceChildren(UI.el("div", { className: "versus" },
-      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, `Each line is a cut. Both videos use the same time scale.${[versus.a, versus.b].some((v) => v.signals?.sound?.quiet.length || v.signals?.still.length) ? " The marked parts are dead air, or a picture that stays still." : ""}`),
-      UI.el("div", { className: "card vsstrips" }, side("A", versus.a, "mine", a.name, ""), side("B", versus.b, typeB, b.name, labelB || "")),
+      UI.el("h2", { className: "over" }, "The two edits"), UI.el("p", { className: "note over" }, `Each line is a cut. Both videos use the same time scale. Press a strip to go to that moment.${[versus.a, versus.b].some((v) => v.signals?.sound?.quiet.length || v.signals?.still.length) ? " The marked parts are dead air, or a picture that stays still." : ""}`),
+      card,
       UI.el("div", { className: "card" }, UI.el("h2", {}, "Numbers side by side"),
         UI.el("p", { className: "note" }, "The scores compare both videos with the same group. “Faster” means more cuts in the opening or shorter waits, never better."), table),
       rhythm(versus.rhythm, typeB === "breakout"),
@@ -185,5 +194,5 @@
     page(box);
   }
 
-  globalThis.VERSUS = { page, open, switchLinks, options };
+  globalThis.VERSUS = { page, open, switchLinks, options, picker, error, edits, today };
 })();

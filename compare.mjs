@@ -59,7 +59,7 @@ export async function measured(files, kind = null, onProgress, transcripts = [])
 }
 export const compare = async (...ask) => (await measured(...ask)).ranking;
 
-export const cell = (s) => String(s).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/([\\|*_`~[\]])/g, "\\$1");
+export const { cell } = globalThis.CHANGES;
 export function markdown(c) {
   const and = (names) => names.map((n) => `**${cell(n)}**`).join(" and "), n = c.videos.length;
   const time = (t) => (t === null ? "none" : `${round1(t)} s`);

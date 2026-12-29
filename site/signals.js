@@ -82,6 +82,13 @@
     for (const s of v.still || []) out.push({ kind: "still", at: s.from, to: s.to, title: `Nothing moves for ${sec(s.to - s.from)}`, text: "The picture stays the same: no cut, no zoom and no new caption.", fix: "Cut to another shot, zoom in slowly, or put new text on the screen." });
     for (const m of globalThis.SAFE.check(v.safe)?.moments || []) out.push({ kind: "covered", at: m.from, to: m.to, title: "Text where the app puts its own things",
       text: `${and(m.apps.map((id) => globalThis.SAFE.APPS[id].name))} would put ${and(m.under.map((n) => UNDER[n]))} on your text here, by our estimate.`, fix: move(m.under) });
+    // Pauses in the talking, only with a transcript. Where nothing at all can be heard, the dead air flag already says it.
+    for (const p of globalThis.HOOK.stops(v.opening, end)?.long || []) {
+      const long = p.to - p.from, silent = total(quiet.map((q) => ({ from: Math.max(q.from, p.from), to: Math.max(p.from, q.from, Math.min(q.to, p.to)) })));
+      if (silent > long / 2) continue;
+      out.push({ kind: "pause", at: p.from, to: p.to, title: `${v.opening.times === "line" ? "About " : ""}${sec(long)} without talking`, text: `Between “${p.after}” and “${p.before}”.${v.sound?.hook ? " There is still sound, such as music or an effect." : ""}`,
+        fix: "If the picture tells the story here, leave it. If nothing happens, cut it shorter." });
+    }
     return out.sort((a, b) => a.at - b.at || a.to - b.to);
   }
 
@@ -91,6 +98,6 @@
     return { rows: pack ? beside(v, pack) : rows(v), flags: flags(v), sound: v.sound ?? null, motion: v.motion || [], still: v.still || [], ...(v.focus !== undefined && { focus: v.focus }), ...(v.safe !== undefined && { safe: v.safe }) };
   }
 
-  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not counted. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
+  const NOTE = "Dead air means more than 0.6 seconds with almost no sound. A pause in the talking with music under it is not dead air. With a transcript we also point at every pause of 1.5 seconds or more. Movement is the share of the picture that changes in a tenth of a second. Soft background and motion blur are estimates from how wide the outlines are: very plain pictures, fog or a poor upload can fool them. Text under app buttons is an estimate too: we find where your captions sit, but no app says how much of a normal post it covers. The flags are measured. The tips are ordinary editing advice, and we did not test whether they get more views.";
   globalThis.SIGNALS = { file, rows, about, beside, flags, move, report, NOTE };
 })();

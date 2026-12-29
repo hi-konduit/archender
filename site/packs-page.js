@@ -45,10 +45,59 @@
     return link.download;
   }
 
+  // The middle and the range of every number, so you see what these videos have in common.
+  const profile = (pack) => UI.el("details", { className: "how packprofile" }, UI.el("summary", {}, "What these videos have in common"),
+    UI.el("table", { className: "vstable" }, UI.el("caption", { className: "hidden" }, `The numbers of “${pack.name}”`),
+      UI.el("thead", {}, UI.el("tr", {}, UI.el("th", { scope: "col" }, UI.el("span", { className: "hidden" }, "Measure")), UI.el("th", { scope: "col" }, "Middle"), UI.el("th", { scope: "col" }, "Lowest to highest"))),
+      UI.el("tbody", {}, ...REPORT.profile(pack.videos).map((r) => UI.el("tr", { "data-row": r.key }, UI.el("th", { scope: "row" }, r.label), UI.el("td", {}, r.middle), UI.el("td", {}, r.range, r.of < pack.videos.length ? UI.el("span", { className: "note" }, ` (${r.of} of ${pack.videos.length} videos)`) : ""))))),
+    UI.el("p", {}, "These are counts, not rules. With so few videos, one odd video moves them a lot."));
+
+  // Rename, take out and add. Every change is saved at once, and the card is drawn again.
+  const changing = new Set(), told = new Map(); // packs that are open for a change, and what to say in their card
+  function changer(pack, saved) {
+    const id = `name-${pack.id}`, field = UI.el("input", { id, maxLength: P.NAME, autocomplete: "off", value: pack.name, className: "packname" }), room = P.MOST - pack.videos.length, few = pack.videos.length <= P.LEAST;
+    const bar = UI.el("progress", { max: 1, value: 0, hidden: true, "aria-label": "Measuring the videos" }), box = UI.el("div", { className: "packchange" });
+    const work = async (what, change) => {
+      const buttons = [...box.querySelectorAll("button, input")].filter((b) => !b.disabled);
+      buttons.forEach((b) => (b.disabled = true));
+      let text = "";
+      try { const next = await change(); text = next ? what(next) : saved.textContent; } catch (err) { UI.complain(saved, err); }
+      buttons.forEach((b) => (b.disabled = false)); bar.hidden = true;
+      if (!text) return;
+      told.set(pack.id, text);
+      dispatchEvent(new Event("packschange")); // draws the card again, with the words
+      told.delete(pack.id);
+      document.querySelector(`[data-pack="${pack.id}"] [data-act=change]`)?.focus();
+    };
+    const pick = UI.el("input", { type: "file", id: `add-${pack.id}`, accept: "video/*", multiple: true, className: "hidden", disabled: !room, onchange: () => {
+      const all = [...pick.files], files = all.filter((f) => !f.type || f.type.startsWith("video/")).slice(0, room), left = all.length - files.length;
+      pick.value = "";
+      if (!files.length) { saved.textContent = "Those are not video files. Choose others."; return; }
+      let more = [];
+      work((next) => `${more.length === 1 ? `“${more[0].name}” is added` : `${more.length} videos are added`}. The pack now has ${next.videos.length}.${left ? ` ${left} left out: a pack holds up to ${P.MOST} videos, and only video files.` : ""}`, async () => {
+        bar.hidden = false;
+        for (const [i, file] of files.entries()) {
+          saved.textContent = `Measuring video ${i + 1} of ${files.length}: ${file.name}. Long or sharp videos can take a minute.`;
+          if (!done.has(file)) done.set(file, await SIGNALS.file(file, (part) => { bar.value = (i + part) / files.length; }));
+          more.push(done.get(file));
+        }
+        more = more.filter((v) => !pack.videos.some((x) => x.name === v.name && x.seconds === v.seconds && x.cuts.join() === v.cuts.join()));
+        if (!more.length) throw new Error("This pack has that video already.");
+        return P.change(pack.id, { videos: [...pack.videos, ...more] });
+      });
+    } });
+    box.append(UI.el("form", { className: "packrename", onsubmit: (e) => { e.preventDefault(); if (field.value.trim() === pack.name) return; work((next) => `The pack is now called “${next.name}”.`, () => P.change(pack.id, { name: field.value })); } },
+      UI.el("label", { htmlFor: id }, "Name"), field, UI.el("button", { className: "plain" }, "Save name")),
+    UI.el("ul", { className: "chosen" }, ...pack.videos.map((v, i) => UI.el("li", {}, UI.el("span", {}, v.name), UI.el("button", { type: "button", className: "plain", "aria-label": `Take out ${v.name}`, disabled: few, onclick: () => work((next) => `“${v.name}” is out. The pack now has ${next.videos.length} videos.`, () => P.change(pack.id, { videos: pack.videos.filter((_, k) => k !== i) })) }, "Take out")))),
+    few ? UI.el("p", { className: "note" }, `A pack needs at least ${P.LEAST} videos. Add one before you take one out.`) : "",
+    UI.el("div", { className: "acts" }, pick, room ? UI.el("label", { className: "plain", htmlFor: pick.id }, "Add videos") : UI.el("p", { className: "note" }, `This pack is full: ${P.MOST} videos.`)), bar);
+    return box;
+  }
+
   function card(pack, say) {
-    const longest = Math.max(...pack.videos.map((v) => v.seconds)), heard = pack.videos.filter((v) => v.sound?.hook);
-    const facts = [`${pack.videos.length} videos`, pack.starter ? "from the library, cuts only" : heard.length ? "cuts, sound and movement" : "cuts and movement"];
-    const saved = UI.el("p", { className: "note", role: "status" }); // next to the button, because the list can be longer than the screen
+    const longest = Math.max(...pack.videos.map((v) => v.seconds)), heard = pack.videos.some((v) => v.sound?.hook), moved = pack.videos.some((v) => v.motion);
+    const facts = [`${pack.videos.length} videos`, `${pack.starter ? "from the library, " : ""}${heard && moved ? "cuts, sound and movement" : moved ? "cuts and movement" : "cuts only"}`];
+    const saved = UI.el("p", { className: "note", role: "status" }, told.get(pack.id) || ""); // next to the button, because the list can be longer than the screen
     const remove = pack.starter ? "" : UI.el("button", { className: "plain", type: "button", "data-act": "delete", onclick: async () => {
       if (!remove.dataset.sure) { // a second press deletes
         remove.dataset.sure = "1"; remove.textContent = "Yes, delete it";
@@ -57,12 +106,15 @@
       }
       try { await P.remove(pack.id); say.textContent = `“${pack.name}” is deleted.`; } catch (e) { say.textContent = e.message; }
     } }, "Delete");
+    const edit = pack.starter ? "" : changer(pack, saved), change = pack.starter ? "" : UI.el("button", { className: "plain", type: "button", "data-act": "change", onclick: () => { edit.hidden = !edit.hidden; edit.hidden ? changing.delete(pack.id) : changing.add(pack.id); change.setAttribute("aria-expanded", String(!edit.hidden)); } }, "Change");
+    if (edit) { edit.hidden = !changing.has(pack.id); change.setAttribute("aria-expanded", String(!edit.hidden)); }
     return UI.el("details", { className: "card pack", "data-pack": pack.id }, UI.el("summary", {}, UI.el("span", { className: "title" }, pack.name), UI.el("span", { className: "meta" }, facts.join(" · "))),
       UI.el("div", { className: "packvideos" }, ...pack.videos.map((v) => UI.el("div", {},
         UI.el("p", { className: "vstop" }, v.id ? UI.el("a", { className: "title", href: `#video/${v.id}` }, v.name) : UI.el("span", { className: "title" }, v.name)),
         UI.strip({ type: "normal", changes: v.cuts, length: v.seconds }, longest), UI.scale(cutsOf(v.cuts.length), `${UI.clock(v.seconds)} long`)))),
+      profile(pack), edit,
       UI.el("div", { className: "acts" }, UI.el("a", { className: "go", href: `#check/${pack.id}` }, "Check mine against this"),
-        UI.el("button", { className: "plain", type: "button", "data-act": "export", onclick: () => { saved.textContent = `Saved ${save(pack)}.`; } }, "Save as a file"), remove, saved));
+        UI.el("button", { className: "plain", type: "button", "data-act": "export", onclick: () => { saved.textContent = `Saved ${save(pack)}.`; } }, "Save as a file"), change, remove, saved));
   }
 
   function open() {
@@ -131,9 +183,9 @@
       load.value = "";
     } });
     const fill = () => {
-      const wide = new Set([...own.querySelectorAll("details[open]")].map((d) => d.dataset.pack)), packs = P.own();
+      const wide = new Set([...own.querySelectorAll("details.pack[open]")].map((d) => d.dataset.pack)), packs = P.own();
       own.replaceChildren(...(packs.length ? packs.map((p) => card(p, listSay)) : [UI.el("p", { className: "note" }, "You have no packs yet.")]));
-      own.querySelectorAll("details").forEach((d) => { d.open = wide.has(d.dataset.pack); });
+      own.querySelectorAll("details.pack").forEach((d) => { d.open = wide.has(d.dataset.pack); });
     };
     box.replaceChildren(UI.el("h1", { className: "small" }, "Reference packs"),
       UI.el("p", { className: "lead" }, "Pick a few videos from a creator you admire, in any niche. ArchEnder measures them here, so you can compare your own edits with theirs."), VERSUS.switchLinks("packs"), form,

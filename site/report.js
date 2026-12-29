@@ -132,5 +132,16 @@
     return { ...(genre && typeof genre === "object" ? { genre: null, pack: genre.name } : { genre }), a: A, b: B, rows, rhythm: { step: STEP, a: rhythm(A), b: rhythm(B) }, claims };
   }
 
-  globalThis.REPORT = { diagnose, versus, shots: shotsOf };
+  // What a few videos have in common: the middle, the lowest and the highest of every number. videos: from a pack. of: how many of them have this number.
+  function profile(videos) {
+    const line = (key, label, values, show) => { const s = values.filter((n) => n !== null).sort((a, b) => a - b);
+      if (!s.length) return [];
+      const low = show(s[0]), high = show(s.at(-1)); // two numbers can read the same after rounding
+      return [{ key, label, middle: show(C.middle(s)), range: low === high ? low : `${low} to ${high}`, of: s.length }]; };
+    const cutsIn = (n) => cutsText(round1(n)), G = globalThis.SIGNALS, show = { ...SHOW, opening_cuts: cutsIn, cuts: cutsIn, length: seconds };
+    return [...[...PARTS, "cuts", "length"].flatMap((key) => line(key, LABELS[key], videos.map((v) => (key === "cuts" ? v.cuts.length : key === "length" ? v.seconds : key === "first_change" && !v.cuts.length ? null : M.features(v)[key])), show[key])),
+      ...G.rows(videos[0]).flatMap(({ key }) => { const { label, format } = G.about(key); return line(key, label, videos.map((v) => G.rows(v).find((r) => r.key === key).value), format); })];
+  }
+
+  globalThis.REPORT = { diagnose, versus, profile, shots: shotsOf };
 })();

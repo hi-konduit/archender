@@ -13,8 +13,8 @@ Ask how popular YouTube Shorts are made. Get a short answer, with the videos beh
 - **See what the app covers.** Lay the buttons of TikTok, Reels or Shorts over your 9:16 video, and get the moments where they would cover your captions.
 - **Time your first line.** How many words it has, how fast you say them, and what to change.
 - **Rank your own videos.** One command, or your AI agent, puts 2 to 5 videos in order and names the first fix for each.
-- **See what a new cut changed.** Give the old and the new version of a video: which problems are fixed, which are new, and every number before and after.
-- **Put two videos side by side.** Your video and a real Short, another file, or a video from a pack.
+- **See what a new cut changed.** Give the old and the new version of a video, on the page or in the terminal: which problems are fixed, which are new, and every number before and after.
+- **Put two videos side by side.** Your video and a real Short, another file, or a video from a pack. One button plays both at the same time.
 - **Send a report to anyone.** Every report can be one web page that opens on a phone and without internet.
 - **Know what is real.** Every claim is marked "Proven" (counted from the videos) or "Guess" (what the numbers may mean).
 
@@ -47,17 +47,19 @@ You also get:
 - **Flagged moments**: silence longer than 0.6 seconds, a flat sound in the first 3 seconds, and a picture that stays the same for more than 4 seconds. Press one to jump to it and read a tip.
 - **Sound and movement in numbers**: loudness (LUFS), the biggest sound jump in the opening, dead air, and how much of the picture changes. It also estimates how soft the background is and how much motion blur there is.
 - **App buttons**, for 9:16 videos: press TikTok, Reels or Shorts next to the player to see what the app puts over your video. ArchEnder finds your captions and titles and marks the moments where they would be covered.
-- **Your opening line**: the words in it, when it ends, how many words you say in the first 3 seconds and how fast, if it leaves something open, and tips to rewrite it. Type the line, or add your subtitles or a transcript (SRT, VTT or the JSON from Whisper) to get the times.
+- **Your opening line**: the words in it, when it ends, how many words you say in the first 3 seconds and how fast, if it leaves something open, and tips to rewrite it. With times you also see the longest pause in the talking, and pauses of 1.5 seconds or more are marked on the timeline. Type the line, or add your subtitles or a transcript (SRT, VTT or the JSON from Whisper) to get the times.
 - **What to research & fix next**: an ordered list of edits with times, what each edit does to your score, Shorts to study for the same gap, and what the numbers can't tell.
 - **A report** to save as a web page, Markdown or JSON. It is made on your computer. The web page is one file with the scores, the cut strip, the flags and a checklist. It opens on a phone and without internet, and it loads nothing.
 
 **Two videos side by side**, at the top of the same page, shows two edits on one time scale: their scores, their numbers, their sound and movement, and the cuts in every 5 seconds. Pick a library video, a second file or a video from a pack. **Save as web page** works here too, next to Markdown and JSON.
 
+The two videos play together. One button starts both, one slider moves both, and a line shows the same moment on both strips. Press or drag a strip to go there. You hear one video at a time and choose which. A library video or a video from a pack has only numbers, so only its line moves.
+
 ## What to research & fix next
 
 This part of the report turns the measurements into a plan, by fixed rules and without AI.
 
-- **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture, text under the app's buttons). Cutting speed comes after that, as your choice, because it did not separate the breakouts from the others in our videos. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
+- **Fix**: measured problems come first (no sound, a late first sound, silence, a still picture, text under the app's buttons). Cutting speed and long pauses in the talking come after that, as your choice. Cutting speed did not separate the breakouts from the others in our videos, and a pause can be good storytelling. Every step has the times, what to do and how to check it. Some steps have a question to ask first.
 - **Research**: real Shorts from the library with the numbers to look at, the kind of video that does this most, and words to search for. For sound and movement it gives the middle of our breakouts, the middle of the others and your own number.
 - **Estimates**: how soft your background is and how much motion blur your fast parts have, next to our library. They never become a step.
 - **Not measured**: where viewers leave (unless you add it, see below), whether the blur looks good, whether a silence was planned, and the idea, story and captions. The plan says how to find out.
@@ -105,17 +107,21 @@ This prints a table with the hook and pacing scores, loudness, opening sound jum
 
 ## Old cut, new cut
 
+Under **Check mine**, choose **Old and new cut** and give both versions. Compare them with real Shorts, with your own pack, or with nothing. The two cuts play together, and every problem has buttons that jump to its moments. In the terminal:
+
 ```
 node archender.mjs diff old.mp4 new.mp4 --kind story
 ```
 
 This tells you if your edit helped. It checks five measured problems: missing sound, dead air, a flat opening sound, a picture that stands still, and text under the buttons of TikTok, Reels or Shorts. Each one is fixed, smaller, bigger, new, or still there. When something can't be measured in the new version, it says "Can't tell" and never "Fixed".
 
-Below that is every number before and after: the scores, the cuts, the loudness, the opening sound, the movement, the soft background and the motion blur. A higher score is called faster, not better. `--json` and `--html report.html` work here too. Without `--kind` the scores stand next to story videos.
+Below that is every number before and after: the scores, the cuts, the loudness, the opening sound, the movement, the soft background and the motion blur. A higher score is called faster, not better. `--json` and `--html report.html` work here too. Without `--kind` the terminal puts the scores next to story videos.
 
 ## Reference packs
 
 At the top of **Check mine**, choose **Reference packs**. Give the pack a name, choose 2 to 5 video files and press **Measure and save**. A pack holds only numbers and file names, never the videos. It is saved in this browser. Save it as a `.json` file to use it in another browser or to share it. The file names are in that file too.
+
+Open a pack and press **Change** to give it another name, take a video out or add one. It stays the same pack. **What these videos have in common** shows the middle, the lowest and the highest of every number.
 
 There are 6 starter packs, made from the real Shorts in the library.
 
@@ -136,8 +142,9 @@ ArchEnder can't fetch a video from a YouTube link. Choose the file.
 9. `site/packs.js` checks, saves and reads the packs, and `site/packs-page.js` draws their page.
 10. `site/retention.js` reads the viewer numbers, finds the drops and looks up what was measured there.
 11. `site/safe.js` finds rows of letters that stay in one place and compares them with the zones of each app. `site/hook.js` reads a transcript and counts the opening line. Neither uses AI.
-12. `films.mjs` measures files for `compare.mjs` (the ranking), `diff.mjs` (old and new cut) and `mcp.mjs` (the AI tools), with the same code as the page.
-13. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
+12. `site/changes.js` says what changed between two cuts, and `site/changes-page.js` draws its page. `site/twin.js` plays two videos in step.
+13. `films.mjs` measures files for `compare.mjs` (the ranking), `diff.mjs` (old and new cut) and `mcp.mjs` (the AI tools), with the same code as the page.
+14. `site/glass.js` bends the background behind the menu and the question bar. Only Chromium browsers can do this. Others show blurred glass.
 
 A difference is called a weak hint only if shuffling the videos gives one that big less than 5 times in 100. Even then it is marked "Guess".
 
@@ -156,7 +163,8 @@ A difference is called a weak hint only if shuffling the videos gives one that b
 - The text finder does not read. We looked at it on 5 whole Reels and the first 12 seconds of 12 library videos. 11 of them have spoken captions: it found those of 10 and missed tiny ones in 1. It found nothing in the 3 videos without any text. It leaves out signs in the scene, most handwriting, and a title that shows in only one or two shots. A caption that moves away for one shot is still found when it has the colour, size and thickness of your other captions and stands in the middle. A caption shorter than 0.3 seconds can be missed. The watermark of another app counts as text. We tuned it on these same videos.
 - Whether a first line leaves something open is a list of words, not understanding. The same list finds something in 9 of our 15 breakouts and 14 of 26 others, so it is no proof of views. Subtitles have times for lines, not for words, so their speed is an estimate.
 - The flags are measured, but the tips are ordinary editing advice. We did not test whether they get more views. Silence or a still picture can be on purpose.
-- Dead air means almost no sound at all. A pause in the talking with music under it is not found.
+- Dead air means almost no sound at all. A pause in the talking with music under it is found only when you add subtitles or a transcript. We mark pauses of 1.5 seconds or more because they are rare in our own story videos: 6 of 4,307 gaps between two words. We did not test whether shorter pauses get more views.
+- Two videos that play together can be a few hundredths of a second apart. After a jump one can need a moment to catch up.
 - The plan can't see your video. It knows cuts, sound, movement, the place of the text and the words you give it, and it knows where viewers leave only from the numbers you give it. Two videos side by side have no plan.
 - A small AI agent can still misread the plan. In our test, Claude Haiku 5.5 read 12 Markdown reports 3 times and gave 1,155 answers about the steps, their order, times, questions, scores and research. 1,153 were right. We improved the report with this same test, so expect a little worse on new videos.
 - A viewer drop next to a silence or a long shot is a hint, no proof. The report says how many other moments of your video would match too.

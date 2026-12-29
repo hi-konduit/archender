@@ -139,6 +139,7 @@
     const start = from - BEFORE, near = (s) => s.to > start && s.at < to, out = [], range = (a, b) => `from ${clock(a)} to ${clock(b)}`;
     for (const f of flags.filter(near)) {
       if (f.kind === "dead") out.push({ kind: "dead_air", gap: "silence", from: f.at, to: f.to, text: `Dead air ${range(f.at, f.to)}.` });
+      if (f.kind === "pause") out.push({ kind: "talking_pause", gap: "talking_pause", from: f.at, to: f.to, text: `Nobody talks ${range(f.at, f.to)}.` });
       if (f.kind === "still") out.push({ kind: "still_picture", gap: "still_picture", from: f.at, to: f.to, text: `The picture stands still ${range(f.at, f.to)}.` });
       if (f.kind === "flat") out.push({ kind: "flat_opening", gap: "opening_sound", from: f.at, to: f.to, text: "The sound of the first 3 seconds is flat." });
     }

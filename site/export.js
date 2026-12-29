@@ -147,6 +147,7 @@
   // The whole report as one object, ready for JSON.stringify. `meaning` is null when there were no measurements to give one.
   function report(r = {}) {
     const made = r.made ?? null;
+    if (r.kind === "diff") return { app: "ArchEnder", format: 1, kind: "diff", made, diff: structuredClone(r.diff) };
     if (r.kind === "versus") {
       const v = r.versus || {};
       return { app: "ArchEnder", format: 1, kind: "versus", made, genre: v.genre ?? null, ...(v.pack && { pack: v.pack }), a: side(v.a), b: side(v.b),
@@ -162,7 +163,7 @@
   function build(mine, video, made, library) {
     const against = mine.pack || mine.genre, said = video.opening || (mine.line && /[\p{L}\p{N}]/u.test(mine.line) ? globalThis.HOOK.read(mine.line) : null), { seconds, cuts } = mine;
     return { kind: "check", name: video.name, seconds, cuts, genre: mine.genre, ...(mine.pack && { pack: mine.pack.name }), alone: !against, signals: globalThis.SIGNALS.report(video, mine.pack?.videos),
-      ...(video.retention && { retention: video.retention }), line: mine.line, ...(said && { opening: { times: said.times, words: said.words } }), made, diagnosis: globalThis.REPORT.diagnose({ seconds, cuts }, against, library),
+      ...(video.retention && { retention: video.retention }), line: mine.line, ...(said && { opening: { times: said.times, words: said.words, ...(said.pauses && { pauses: said.pauses }) } }), made, diagnosis: globalThis.REPORT.diagnose({ seconds, cuts }, against, library),
       next: globalThis.NEXT.plan({ ...video, ...(said && { opening: said }), seconds, cuts }, mine.missing ? null : against, library), claims: mine.claims, notes: mine.notes, examples: mine.examples };
   }
   const json = (r) => `${JSON.stringify(report(r), null, 2)}\n`;
@@ -176,5 +177,5 @@
     return `archender-${middle || "report"}.${end}`;
   }
 
-  globalThis.EXPORT = { markdown: (r = {}) => (r.kind === "versus" ? versusMarkdown(r) : checkMarkdown(r)), json, build, filename };
+  globalThis.EXPORT = { markdown: (r = {}) => (r.kind === "versus" ? versusMarkdown(r) : r.kind === "diff" ? globalThis.CHANGES.markdown(r.diff) : checkMarkdown(r)), json, build, filename };
 })();

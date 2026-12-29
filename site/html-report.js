@@ -165,7 +165,7 @@ ${card("skipped", "Not measured", skipped)}`, HERE, true);
     const at = (m) => (list(m).length ? `<small>At ${list(m).map(span).join(", ")}</small>` : "");
     const row = (x) => `<div class="film"><p><span class="tag${RESULTS[x.result][1]}">${RESULTS[x.result][0]}</span><b>${esc(x.label)}</b></p><div class="change"><div><small>Old</small>${esc(x.old?.show)}${at(x.old?.moments)}</div><span aria-hidden="true">→</span><div><small>New</small>${esc(x.new?.show)}${at(x.new?.moments)}</div></div>${p(x.note)}</div>`;
     const part = (...results) => list(d.problems).filter((x) => results.includes(x.result)).map(row).join(""), f = d.next_fix;
-    return shell(`${esc(d.old?.name)} → ${esc(d.new?.name)}`, `An old cut and a new cut, next to ${esc(d.compared_with)}.${made(r)}${d.assumed_kind ? ` ${esc(d.assumed_kind)}` : ""}`, `<section class="card" id="summary"><p style="font-size:20px;font-weight:650">${esc(d.summary)}</p>${p(d.about, "soft")}</section>
+    return shell(`${esc(d.old?.name)} → ${esc(d.new?.name)}`, `An old cut and a new cut${d.compared_with ? `, next to ${esc(d.compared_with)}` : ""}.${made(r)}${d.assumed_kind ? ` ${esc(d.assumed_kind)}` : ""}`, `<section class="card" id="summary"><p style="font-size:20px;font-weight:650">${esc(d.summary)}</p>${p(d.about, "soft")}</section>
 ${card("improved", "What improved", part("fixed", "smaller") || p("No measured problem got smaller."))}
 ${card("worse", "What got worse", part("new", "bigger") || p("No measured problem is new or bigger."))}
 ${card("open", "Still open", part("same", "unknown"))}

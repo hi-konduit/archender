@@ -3,7 +3,7 @@
   const EXAMPLES = ["What spacing do story videos have?", "How should I start an explainer?", "Why do small business videos go viral?", "Should I ask people to follow?"];
   const COMMAND = "npx --allow-git=root github:hi-konduit/archender";
   const TYPE = { breakout: "Breakout", famous: "Famous creator", normal: "Normal", flop: "Flop" };
-  const PAGES = ["answer", "library", "video", "check", "versus", "packs", "connect"]; // versus.js and packs-page.js draw their page, app.js shows it
+  const PAGES = ["answer", "library", "video", "check", "versus", "changes", "packs", "connect"]; // versus.js, changes-page.js and packs-page.js draw their page, app.js shows it
   const TOPIC = { opening: "the opening", ending: "the ending", captions: "captions", sound: "sound", length: "length", editing: "editing and spacing", why: "why some get popular" };
   const byId = (id) => L.videos.find((v) => v.id === id);
   const clean = (title) => title.replace(/#\S+/g, "").replace(/\s+/g, " ").trim() || title;
@@ -196,7 +196,7 @@
       globalThis.PANEL.opening(next, video.opening || null, (opening) => {
         paintCheck(box, mine, { ...video, opening: opening || undefined }, file, preview, ideas);
         box.querySelector(".opening-line").scrollIntoView({ block: "start" });
-      }),
+      }, mine.seconds),
       globalThis.PANEL.retention(mine.seconds, video.retention || null, (retention) => {
         paintCheck(box, mine, { ...video, retention: retention || undefined }, file, preview, ideas);
         box.querySelector(retention ? ".timeline-card" : ".viewerform").scrollIntoView({ block: "start" });
@@ -272,9 +272,9 @@
     for (const s of PAGES) $(s).hidden = s !== id;
     $("ask").hidden = !["ask", "answer"].includes(id);
     document.body.classList.toggle("asked", id === "answer");
-    const tab = { answer: "ask", video: "library", versus: "check", packs: "check" }[id] || id;
+    const tab = { answer: "ask", video: "library", versus: "check", changes: "check", packs: "check" }[id] || id;
     document.querySelectorAll("nav a").forEach((a) => (a.dataset.page === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-    document.querySelectorAll(".switch a").forEach((a) => (!["check", "versus", "packs"].includes(id) ? a.removeAttribute("aria-current") : a.getAttribute("href") === `#${id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    document.querySelectorAll(".switch a").forEach((a) => (!["check", "versus", "changes", "packs"].includes(id) ? a.removeAttribute("aria-current") : a.getAttribute("href") === `#${id}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   }
 
   function route() {
@@ -288,6 +288,7 @@
     else if (page === "check") { showCheck(); if (value) PACKPAGE.choose($("bench"), value); scrollTo(0, 0); }
     else if (page === "packs") { show("packs"); PACKPAGE.open(); scrollTo(0, 0); }
     else if (page === "versus") { show("versus"); globalThis.VERSUS?.open(value); scrollTo(0, 0); }
+    else if (page === "changes") { show("changes"); globalThis.CHANGESPAGE?.open(); scrollTo(0, 0); }
     else if (page === "connect") { showConnect(); scrollTo(0, 0); }
     else { $("q").value = ""; show("ask"); }
   }

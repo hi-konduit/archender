@@ -154,7 +154,7 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .lane-name { display:block; font-size:13px; font-weight:600; line-height:20px }
 .lane-empty { position:absolute; inset:0; display:grid; place-items:center; font-size:14px; color:var(--soft) }
 .curve { display:block; width:100%; height:100%; border-radius:10px } .curve.sound { fill:var(--sound) } .curve.motion { fill:var(--motion) } .curve .marked { fill:var(--flag-fill) }
-.flagspan { position:absolute; top:0; bottom:0; min-width:8px; padding:0; border-radius:3px; background:var(--flag-fill); border-top:4px solid var(--flag) } .flagspan:hover, .flagspan.on { box-shadow:inset 0 0 0 2px var(--flag) }
+.flagspan { position:absolute; top:0; bottom:0; min-width:8px; padding:0; border-radius:3px; background:var(--flag-fill); border-top:4px solid var(--flag) } .flagspan.pause { background:none; border-top-style:dashed } .flagspan:hover, .flagspan.on { box-shadow:inset 0 0 0 2px var(--flag) }
 .opening { position:absolute; left:0; top:0; bottom:0; background:var(--other); opacity:.2; border-radius:10px 0 0 10px; pointer-events:none }
 .longest-shot { position:absolute; top:0; height:6px; background:var(--other) }
 .cutmark { position:absolute; top:0; height:46px; width:16px; margin:0; padding:0; border:0; border-radius:0; background:none; transform:translateX(-50%); display:flex; justify-content:center }
@@ -256,3 +256,18 @@ summary { cursor:pointer; font-weight:600 } footer b { color:var(--ink) }
 .opening-line { scroll-margin-top:90px } .opening-line .quote { font-size:20px; font-weight:700; line-height:1.35; margin:0 0 14px; overflow-wrap:anywhere } .opening-line ul { display:grid; gap:8px; padding-left:20px } .opening-line li { overflow-wrap:anywhere }
 .saidform form { display:grid; gap:8px; margin-top:14px } .saidform label { font-weight:600; cursor:pointer } .saidform .note { margin:0 } .saidform .note:empty { display:none }
 .saidform textarea { width:100%; padding:13px 18px; font:inherit; color:inherit; border:1.5px solid var(--edge); border-radius:18px; background:var(--field); resize:vertical } #said-file:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }
+
+/* Two players in step */
+#changes { padding-top:22px } #changes .checkform { margin-top:18px } #changes .checkform > h2 { margin:0 } #changes .checkform .drop { margin:0 }
+.twin { display:grid; gap:12px; justify-items:center } .twinscreens { display:flex; justify-content:center; gap:16px; width:100% }
+.twinframe { margin:0; min-width:0; flex:0 1 260px; display:grid; gap:8px; align-content:start } .twinframe video { display:block; width:100%; aspect-ratio:auto 9/16; max-height:460px; border-radius:18px; object-fit:contain }
+.twinframe figcaption { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--soft) } .twinend { visibility:hidden } .twinframe.over .twinend { visibility:visible } .twinframe.over video { opacity:.45 }
+.twinbar { display:flex; align-items:center; gap:14px; width:100% } .twinbar .go { min-width:120px } .twinbar input { flex:1; min-width:0; height:44px; accent-color:var(--hit) } .twintime { font-variant-numeric:tabular-nums; font-size:15px; color:var(--soft); white-space:nowrap }
+.twin .zonepick { display:flex; flex-wrap:wrap; align-items:center; gap:8px } .twin .zonepick button { min-width:64px } .twin .note { margin:0 } .twin .note:empty { display:none }
+.twintrack { position:relative; cursor:pointer; touch-action:pan-y; user-select:none } .twinline { position:absolute; z-index:2; top:-4px; bottom:-4px; width:3px; border-radius:2px; background:var(--hit); transform:translateX(-50%); pointer-events:none }
+.changelist { list-style:none; margin:0; padding:0; display:grid; gap:12px } .changelist li { display:grid; gap:10px; padding:16px; border:1px solid var(--line); border-radius:18px } .changetop { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 } .changetop .mark { width:auto; padding-inline:12px; margin:0 }
+.changepair { display:grid; grid-template-columns:1fr 1fr; gap:16px } .changepair .note { display:block; margin:0; font-size:14px } .changepair .vsval { font-weight:600 } .changepair .jumps { margin:8px 0 0 } .changelist .note { margin:0 } .changed .part { margin-top:18px } .changed .part h3 { margin:0 0 10px }
+.mark.good { background:#1f7a5c; border-color:#1f7a5c; color:#fff } .mark.open { border-color:var(--edge); color:var(--soft) }
+@media (max-width:680px) { .twinscreens { gap:10px } .twinbar { flex-wrap:wrap } .twinbar input { order:3; flex-basis:100% } .changepair { gap:10px } }
+.packprofile { margin-top:18px } .packchange { display:grid; gap:14px; margin-top:18px; padding:16px; border:1px solid var(--line); border-radius:18px } .packrename { display:flex; flex-wrap:wrap; gap:10px; align-items:center } .packrename label { font-weight:600 }
+.packname { flex:1 1 180px; min-width:0; padding:11px 16px; border:1.5px solid var(--edge); border-radius:18px; background:var(--field) } .packchange .note, .packchange .acts { margin:0 } .packchange .acts .plain { cursor:pointer } .packchange input[type=file]:focus-visible + label { outline:3px solid var(--focus); outline-offset:3px }
