@@ -14,7 +14,7 @@ python3 rea-video 'https://…' --out ./out
 
 Writes:
 
-- `blueprint.json` — cuts, pacing, shots, loudness, silence, speech, framing
+- `blueprint.json` — cuts, pacing, shots, loudness, silence, speech, framing, shot craft
 - `report.html` — dark, phone-friendly dashboard with thumbnails
 - `template/index.html` — HyperFrames rebuild: real shot clips on the measured cuts, letterbox vs full-bleed when clean landscape footage is given, color-coded word captions, money pops, optional Multi-POV HUD, original audio. Overlays only; no drawn Minecraft scenes.
 
@@ -30,4 +30,4 @@ Needs `ffmpeg` and `ffprobe`. Speech uses local Whisper when it is installed (`f
 python3 -m pytest
 ```
 
-Caption bands and HUD regions are estimates from the pictures. They are not OCR.
+Caption bands, HUD regions and shot craft are estimates from the pictures. They are not OCR.

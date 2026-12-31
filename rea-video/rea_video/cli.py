@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from rea_video import __version__
 from rea_video.audio import measure_audio
+from rea_video.craft import analyse_craft
 from rea_video.cuts import find_cuts
 from rea_video.probe import probe
 from rea_video.speech import transcribe
@@ -106,6 +107,17 @@ def analyse(source: Path, out: Path, whisper: bool = True) -> dict:
                 "words": [],
                 "note": "Speech was skipped (--no-whisper).",
             }
+        craft = analyse_craft(
+            source,
+            meta,
+            shots,
+            cut["_frames"],
+            cut["_size"],
+            cut["_step"],
+            framing,
+            speech,
+            work,
+        )
     finally:
         shutil.rmtree(work, ignore_errors=True)
     blueprint = {
@@ -120,6 +132,7 @@ def analyse(source: Path, out: Path, whisper: bool = True) -> dict:
         "audio": audio,
         "speech": speech,
         "framing": framing,
+        "craft": craft,
         "strips": stills["strips"],
         "honest": [
             "Every number here was measured from this file. Nothing was invented.",

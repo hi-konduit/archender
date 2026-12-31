@@ -79,6 +79,17 @@ def write_report(path: Path, bp: dict) -> None:
         cap_txt = f'band y {cap["band"]["y0"]:.2f}–{cap["band"]["y1"]:.2f}, {n} switches'
     hud = framing.get("hud") or {}
     hud_txt = f'{len(hud.get("regions") or [])} estimated regions' if hud.get("regions") else "none estimated"
+    craft = bp.get("craft") or {}
+    craft_shots = []
+    for row in craft.get("shots") or []:
+        spike = row.get("sfx_spike") or {}
+        spike_txt = "SFX spike" if spike.get("hit") else "no SFX spike"
+        craft_shots.append(
+            f'<li>Shot {row["shot"]}: {esc(row["type"])}, {esc(row["light"])}, {esc(row["focus"])}, '
+            f'motion {row["motion"]}, {spike_txt}</li>'
+        )
+    works = "".join(f"<li>{esc(line)}</li>" for line in craft.get("works") or [])
+    weak = "".join(f"<li>{esc(line)}</li>" for line in craft.get("weak") or [])
     lufs = audio.get("lufs")
     lufs_txt = f"{lufs} LUFS" if lufs is not None else "not measured"
     transcript = speech.get("text") or speech.get("note") or ""
@@ -128,6 +139,13 @@ def write_report(path: Path, bp: dict) -> None:
     <p>Framing counts: {esc(json.dumps(framing.get("counts") or {}))}. Switches: {esc(switch_txt)}.</p>
     <p>Captions: {esc(cap_txt)}. HUD: {esc(hud_txt)}.</p>
     <p class="muted">{esc((framing.get("captions") or {}).get("note") or "")} {esc((framing.get("hud") or {}).get("note") or "")}</p>
+    <h2>Why these shots work / What's weak</h2>
+    <p class="muted">{esc(craft.get("note") or "Craft was not measured.")}</p>
+    <h3>Why these shots work</h3>
+    <ul>{works or "<li>No craft notes.</li>"}</ul>
+    <h3>What's weak</h3>
+    <ul>{weak or "<li>No weak notes.</li>"}</ul>
+    <ul>{"".join(craft_shots)}</ul>
     <h2>Sound and speech</h2>
     <p>Silence gaps: {esc(silence_txt)}.</p>
     <p>{esc(transcript)}</p>

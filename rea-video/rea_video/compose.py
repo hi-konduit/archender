@@ -53,10 +53,12 @@ def write_composition(
 
     audio_dest = media / "source-audio.mp4"
     _link_or_copy(source, media / "source.mp4")
-    if prepare_media:
-        _extract_audio(source, audio_dest)
-    elif not audio_dest.exists():
-        _link_or_copy(source, audio_dest)
+    if meta.get("has_audio"):
+        if prepare_media:
+            _extract_audio(source, audio_dest)
+        elif not audio_dest.exists():
+            _link_or_copy(source, audio_dest)
+    audio_name = audio_dest.name if meta.get("has_audio") else ""
 
     word_list = words if words is not None else list((bp.get("speech") or {}).get("words") or [])
     captions = caption_track(word_list, duration)
@@ -95,7 +97,7 @@ def write_composition(
         )
 
     hud_plan = prepare_hud(hud, folder, duration) if hud else None
-    html = _html(meta, shot_media, captions, pops, audio_dest.name, duration, fps, w, h, hud_plan)
+    html = _html(meta, shot_media, captions, pops, audio_name, duration, fps, w, h, hud_plan)
     (folder / "index.html").write_text(html, encoding="utf-8")
     plan = {
         "captions": captions,
@@ -647,7 +649,7 @@ def _html(meta, shots, captions, pops, audio_name, duration, fps, w, h, hud=None
   <body>
     <div id="root" data-composition-id="rea" data-start="0" data-width="{w}" data-height="{h}"
          data-duration="{duration}" data-fps="{fps}">
-      <audio id="source-audio" src="media/{esc(audio_name)}" data-start="0" data-duration="{duration}" data-track-index="2" data-volume="1"></audio>
+      {f'<audio id="source-audio" src="media/{esc(audio_name)}" data-start="0" data-duration="{duration}" data-track-index="2" data-volume="1"></audio>' if audio_name else ""}
 {chr(10).join(videos)}
 {chr(10).join(caps)}
 {chr(10).join(pop_html)}

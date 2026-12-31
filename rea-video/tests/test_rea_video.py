@@ -18,6 +18,7 @@ from rea_video.cli import analyse, main
 from rea_video.cuts import diff_cuts, merge_cuts, pacing, shots_from_cuts
 from rea_video.probe import probe
 from rea_video.compose import caption_track, detect_pops, prepare_hud, shot_clip, write_composition
+from rea_video.craft import _shot_type
 from rea_video.speech import normalize_text, normalize_words
 from rea_video.util import ReaError
 from rea_video.vision import framing_of
@@ -249,6 +250,10 @@ def test_cli_writes_outputs(clips, tmp_path):
     assert "data-media-start" in template
     assert (out / "template" / "media" / "source.mp4").exists()
     assert (out / "template" / "layers.json").is_file()
+    assert "craft" in bp
+    assert bp["craft"]["shots"]
+    assert "Why these shots work" in html
+    assert "What's weak" in html
 
 
 def test_caption_names_and_money_pops():
@@ -393,6 +398,95 @@ def test_hud_pov_and_stakes(tmp_path):
     assert "1:30" in html
     assert "guy" not in html
     assert "armor" not in html
+
+
+def test_craft_flags_static_repeat_and_reads_hard_cuts(clips, tmp_path):
+    hard = analyse(clips["hard"], tmp_path / "craft-hard", whisper=False)
+    types = {row["type"] for row in hard["craft"]["shots"]}
+    assert hard["craft"]["shots"]
+    assert types
+    still = tmp_path / "still-loop.mp4"
+    ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=gray:s=320x240:r=10:d=4",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=f=440:r=48000:d=4",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-shortest",
+        str(still),
+    )
+    flat = analyse(still, tmp_path / "craft-still", whisper=False)
+    assert flat["craft"]["shots"]
+    assert any(row["motion"] < 6 for row in flat["craft"]["shots"])
+    assert any("barely move" in line or "flat" in line or "still" in line for line in flat["craft"]["weak"])
+    menu = _shot_type(
+        {"index": 31, "duration": 6.45, "framing": "full-bleed"},
+        41.7,
+        25.6,
+        0.031,
+        4.0,
+        3.0,
+        0.03,
+        {"portrait": False},
+    )
+    assert menu == "ui-card"
+    armor = _shot_type(
+        {"index": 4, "duration": 2.85, "framing": "full-bleed"},
+        30.0,
+        24.0,
+        0.04,
+        5.0,
+        3.0,
+        16.78,
+        {"portrait": True},
+    )
+    assert armor != "ui-card"
+    wide = _shot_type(
+        {"index": 1, "duration": 3.25, "framing": "full-bleed"},
+        114.0,
+        61.3,
+        0.245,
+        36.2,
+        13.6,
+        1.09,
+        {"portrait": False},
+        39.26,
+        20.46,
+    )
+    assert wide == "wide-establishing"
+
+
+def test_silent_clip_still_writes_a_report(tmp_path):
+    silent = tmp_path / "silent.mp4"
+    ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=blue:s=320x240:r=10:d=2",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        str(silent),
+    )
+    out = tmp_path / "silent-out"
+    bp = analyse(silent, out, whisper=False)
+    assert bp["source"]["has_audio"] is False
+    from rea_video.write import write_all
+
+    write_all(out, silent, bp)
+    html = (out / "template" / "index.html").read_text()
+    assert "source-audio" not in html
+    assert (out / "report.html").is_file()
 
 
 def test_whisper_fallback_note(clips, tmp_path, monkeypatch):
