@@ -16,9 +16,15 @@ Writes:
 
 - `blueprint.json` — cuts, pacing, shots, loudness, silence, speech, framing
 - `report.html` — dark, phone-friendly dashboard with thumbnails
-- `template/index.html` — HyperFrames starter on the measured cut times, with 9:16 safe-zone overlays
+- `template/index.html` — HyperFrames rebuild: real shot clips on the measured cuts, letterbox vs full-bleed when clean landscape footage is given, color-coded word captions, money pops, optional Multi-POV HUD, original audio. Overlays only; no drawn Minecraft scenes.
 
-Needs `ffmpeg` and `ffprobe`. Speech uses local Whisper when it is installed (`faster-whisper` or the `whisper` command). Without Whisper the rest still runs.
+```
+python3 rea-video path/to/short.mp4 --out ./out --footage ./clean-clips --words ./words.json --hud ./hud.json
+`--footage` needs one clip per shot, in shot order. The rebuild will not loop a short folder.
+`--hud` adds a top-left POV badge and a top-right stakes timer/counter on the real footage.
+```
+
+Needs `ffmpeg` and `ffprobe`. Speech uses local Whisper when it is installed (`faster-whisper` or the `whisper` command). Creator names such as Wemmbu, FlameFrags, JudeLow and Last Shard are normalized after Whisper. Caption switches sit on the spoken word starts. Without Whisper the rest still runs. Pass `--words` when you already have timed words.
 
 ```
 python3 -m pytest

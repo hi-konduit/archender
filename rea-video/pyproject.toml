@@ -18,6 +18,9 @@ rea-video = "rea_video.cli:main"
 [tool.setuptools.packages.find]
 include = ["rea_video*"]
 
+[tool.setuptools.package-data]
+rea_video = ["fonts/*.ttf"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]

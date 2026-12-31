@@ -16,6 +16,7 @@ from rea_video.probe import probe
 from rea_video.speech import transcribe
 from rea_video.util import ReaError, need, run
 from rea_video.vision import analyse_frames, extract_stills
+from rea_video.compose import load_hud, load_pops, load_words
 from rea_video.write import write_all
 
 
@@ -27,13 +28,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("video", help="A video file, or a URL that yt-dlp can fetch")
     parser.add_argument("--out", required=True, help="Folder for blueprint.json, report.html, thumbs and template/")
     parser.add_argument("--no-whisper", action="store_true", help="Skip speech even if Whisper is installed")
+    parser.add_argument("--footage", help="Folder of clean clips to lay under the rebuilt captions")
+    parser.add_argument("--words", help="JSON word list with start/end/text (overrides Whisper words)")
+    parser.add_argument("--pops", help="JSON list of top stat pops: start, end, text")
+    parser.add_argument("--hud", help="JSON Multi-POV HUD: povs plus stakes timer/counter")
     parser.add_argument("--version", action="version", version=f"rea-video {__version__}")
     args = parser.parse_args(argv)
     try:
         out = Path(args.out).expanduser().resolve()
         source = resolve_source(args.video, out)
         blueprint = analyse(source, out, whisper=not args.no_whisper)
-        write_all(out, source, blueprint)
+        footage = Path(args.footage).expanduser().resolve() if args.footage else None
+        words = load_words(Path(args.words).expanduser().resolve()) if args.words else None
+        pops = load_pops(Path(args.pops).expanduser().resolve()) if args.pops else None
+        hud = load_hud(Path(args.hud).expanduser().resolve()) if args.hud else None
+        write_all(out, source, blueprint, footage=footage, words=words, pops=pops, hud=hud)
     except ReaError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -94,6 +103,7 @@ def analyse(source: Path, out: Path, whisper: bool = True) -> dict:
                 "engine": None,
                 "text": "",
                 "segments": [],
+                "words": [],
                 "note": "Speech was skipped (--no-whisper).",
             }
     finally:

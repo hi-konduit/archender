@@ -17,6 +17,9 @@ from rea_video.audio import measure_audio
 from rea_video.cli import analyse, main
 from rea_video.cuts import diff_cuts, merge_cuts, pacing, shots_from_cuts
 from rea_video.probe import probe
+from rea_video.compose import caption_track, detect_pops, prepare_hud, shot_clip, write_composition
+from rea_video.speech import normalize_text, normalize_words
+from rea_video.util import ReaError
 from rea_video.vision import framing_of
 
 
@@ -245,6 +248,151 @@ def test_cli_writes_outputs(clips, tmp_path):
     assert 'data-composition-id="rea"' in template
     assert "data-media-start" in template
     assert (out / "template" / "media" / "source.mp4").exists()
+    assert (out / "template" / "layers.json").is_file()
+
+
+def test_caption_names_and_money_pops():
+    words = [
+        {"start": 0.0, "end": 0.4, "text": "Flame"},
+        {"start": 0.4, "end": 0.8, "text": "frags"},
+        {"start": 1.9, "end": 2.2, "text": "wenbu."},
+        {"start": 5.5, "end": 6.1, "text": "15"},
+        {"start": 6.1, "end": 6.5, "text": "million"},
+        {"start": 6.5, "end": 7.0, "text": "dollars."},
+        {"start": 8.8, "end": 9.3, "text": "40"},
+        {"start": 9.3, "end": 9.6, "text": "million,"},
+        {"start": 25.1, "end": 25.5, "text": "loft,"},
+    ]
+    caps = caption_track(words, 34.3)
+    texts = [c["text"] for c in caps]
+    assert "FlameFrags" in texts
+    assert "Wemmbu" in texts
+    assert "Law" in texts
+    pops = detect_pops(words)
+    assert [p["text"] for p in pops] == ["15M $", "40M $"]
+
+
+def test_footage_is_one_clip_per_shot():
+    clips = [Path("a.mp4"), Path("b.mp4"), Path("c.mp4")]
+    assert shot_clip(clips, 0, 3) == clips[0]
+    assert shot_clip(clips, 2, 3) == clips[2]
+    with pytest.raises(ReaError, match="one clean clip per shot"):
+        shot_clip(clips[:2], 0, 3)
+
+
+def test_missing_and_invalid_footage(clips, tmp_path):
+    bp = analyse(clips["hard"], tmp_path / "bp", whisper=False)
+    missing = tmp_path / "no-such-footage"
+    with pytest.raises(ReaError, match="No footage folder"):
+        write_composition(tmp_path / "t-miss", clips["hard"], bp, footage=missing, prepare_media=False)
+    empty = tmp_path / "empty-footage"
+    empty.mkdir()
+    with pytest.raises(ReaError, match="No video clips"):
+        write_composition(tmp_path / "t-empty", clips["hard"], bp, footage=empty, prepare_media=False)
+    short = tmp_path / "short-footage"
+    short.mkdir()
+    (short / "only.mp4").write_bytes(b"not-a-real-video-but-long-enough")
+    with pytest.raises(ReaError, match="one clean clip per shot"):
+        write_composition(tmp_path / "t-short", clips["hard"], bp, footage=short, prepare_media=False)
+    bad = tmp_path / "bad-footage"
+    bad.mkdir()
+    (bad / "tiny.mp4").write_bytes(b"x")
+    with pytest.raises(ReaError, match="Invalid footage"):
+        write_composition(tmp_path / "t-bad", clips["hard"], bp, footage=bad, prepare_media=False)
+
+
+def test_name_dictionary_normalizes_creators():
+    words = [
+        {"start": 0.0, "end": 0.3, "text": "wenbu"},
+        {"start": 0.3, "end": 0.6, "text": "Jude"},
+        {"start": 0.6, "end": 0.9, "text": "Low"},
+        {"start": 0.9, "end": 1.2, "text": "DoomedCow"},
+        {"start": 1.2, "end": 1.5, "text": "shadow"},
+        {"start": 1.5, "end": 1.8, "text": "mct"},
+        {"start": 1.8, "end": 2.1, "text": "ClownPierce"},
+        {"start": 2.1, "end": 2.4, "text": "UnstableBox"},
+        {"start": 2.4, "end": 2.7, "text": "beacon"},
+        {"start": 2.7, "end": 3.0, "text": "wackisalami"},
+        {"start": 3.0, "end": 3.3, "text": "Last"},
+        {"start": 3.3, "end": 3.6, "text": "Shard"},
+        {"start": 3.6, "end": 4.0, "text": "FlameFrags"},
+    ]
+    got = [w["text"] for w in normalize_words(words)]
+    assert got == [
+        "Wemmbu",
+        "JudeLow",
+        "DoomedCow",
+        "ShadowMCT",
+        "ClownPierce",
+        "UnstableBox",
+        "beakon",
+        "wackisalami",
+        "Last Shard",
+        "FlameFrags",
+    ]
+    assert normalize_text("wenbu vs Flame frags") == "Wemmbu vs FlameFrags"
+
+
+def test_caption_switches_on_word_boundaries():
+    words = [
+        {"start": 1.00, "end": 1.18, "text": "is"},
+        {"start": 1.20, "end": 1.55, "text": "stronger"},
+        {"start": 14.00, "end": 14.22, "text": "only"},
+        {"start": 16.00, "end": 16.30, "text": "PvP"},
+    ]
+    caps = caption_track(words, 34.3)
+    by_text = {c["text"]: c for c in caps}
+    assert by_text["is"]["start"] == 1.0
+    assert by_text["is"]["end"] == 1.2
+    assert by_text["stronger"]["start"] == 1.2
+    assert by_text["only"]["start"] == 14.0
+    assert by_text["only"]["end"] == 16.0
+    assert by_text["PvP"]["start"] == 16.0
+    assert by_text["PvP"]["end"] == 16.3
+
+
+def test_hud_pov_and_stakes(tmp_path):
+    spec = {
+        "povs": [
+            {"start": 0.0, "end": 2.0, "name": "Karl"},
+            {"start": 2.0, "end": 4.0, "name": "Wemmbu"},
+        ],
+        "stakes": {
+            "label": "Players Left",
+            "timer": {"from": 90, "direction": "down"},
+            "counter": [{"at": 0.0, "value": 12}, {"at": 2.0, "value": 11}],
+        },
+    }
+    plan = prepare_hud(spec, tmp_path, 4.0)
+    assert [b["name"] for b in plan["badges"]] == ["Karl", "Wemmbu"]
+    assert plan["badges"][1]["start"] == 2.0
+    assert plan["ticks"][0]["timer"] == "1:30"
+    assert plan["ticks"][0]["count"] == 12
+    assert plan["ticks"][2]["timer"] == "1:28"
+    assert plan["ticks"][2]["count"] == 11
+    html_dir = tmp_path / "hud-template"
+    bp = {
+        "source": {
+            "name": "hud.mp4",
+            "width": 1280,
+            "height": 720,
+            "fps": 10,
+            "duration": 4.0,
+            "portrait": False,
+        },
+        "shots": [{"index": 1, "start": 0.0, "duration": 4.0, "framing": "full-bleed"}],
+        "speech": {"words": []},
+    }
+    src = tmp_path / "src.mp4"
+    src.write_bytes(b"placeholder-source-bytes-for-link")
+    write_composition(html_dir, src, bp, hud=spec, prepare_media=False)
+    html = (html_dir / "index.html").read_text()
+    assert 'class="clip pov"' in html
+    assert "Karl" in html and "Wemmbu" in html
+    assert "Players Left" in html
+    assert "1:30" in html
+    assert "guy" not in html
+    assert "armor" not in html
 
 
 def test_whisper_fallback_note(clips, tmp_path, monkeypatch):

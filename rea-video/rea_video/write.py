@@ -3,108 +3,39 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
+from rea_video.compose import write_composition
 from rea_video.util import esc, stamp
 
 
-SAFE_9_16 = {"top": 0.12, "bottom": 0.22, "right": 0.13, "left": 0.0}
-
-
-def write_all(out: Path, source: Path, blueprint: dict) -> None:
+def write_all(
+    out: Path,
+    source: Path,
+    blueprint: dict,
+    *,
+    footage: Path | None = None,
+    words: list | None = None,
+    pops: list | None = None,
+    hud: dict | None = None,
+) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "blueprint.json").write_text(json.dumps(_public(blueprint), indent=2), encoding="utf-8")
-    write_template(out / "template", source, blueprint)
+    write_template(out / "template", source, blueprint, footage=footage, words=words, pops=pops, hud=hud)
     write_report(out / "report.html", blueprint)
 
 
-def write_template(folder: Path, source: Path, bp: dict) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    media = folder / "media"
-    media.mkdir(exist_ok=True)
-    dest = media / "source.mp4"
-    if dest.exists() or dest.is_symlink():
-        dest.unlink()
-    try:
-        dest.symlink_to(source.resolve())
-    except OSError:
-        shutil.copy2(source, dest)
-    meta = bp["source"]
-    w, h = meta["width"], meta["height"]
-    fps = meta["fps"]
-    duration = meta["duration"]
-    portrait = meta["portrait"]
-    clips = []
-    labels = []
-    for shot in bp["shots"]:
-        sid = f"shot-{shot['index']}"
-        clips.append(
-            f'''      <video id="{sid}" class="clip" src="media/source.mp4" muted playsinline
-        data-start="{shot["start"]}" data-duration="{shot["duration"]}"
-        data-media-start="{shot["start"]}" data-track-index="0"
-        style="width:100%;height:100%;object-fit:cover"></video>'''
-        )
-        labels.append(
-            f'''      <div id="label-{shot["index"]}" class="clip" data-start="{shot["start"]}" data-duration="{shot["duration"]}" data-track-index="2">
-        <p class="shot-label">Shot {shot["index"]} · {stamp(shot["start"])}–{stamp(shot["end"])} · {esc(shot.get("framing") or "")}</p>
-      </div>'''
-        )
-    safe = ""
-    if portrait:
-        safe = f'''      <div id="safe-zones" class="clip" data-start="0" data-duration="{duration}" data-track-index="3">
-        <div class="zone top"></div>
-        <div class="zone bottom"></div>
-        <div class="zone right"></div>
-        <p class="zone-note">Safe-zone estimate: keep text 12% from the top, 22% from the bottom, 13% from the right.</p>
-      </div>'''
-    html = f'''<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width={w}, height={h}" />
-    <title>REA-Video starter · {esc(meta["name"])}</title>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
-    <style>
-      body {{ margin: 0; background: #0b0f14; color: #f4f7fb; font-family: ui-sans-serif, system-ui, sans-serif; }}
-      #root {{ position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }}
-      .clip {{ position: absolute; inset: 0; }}
-      .shot-label {{
-        position: absolute; left: 4%; top: 4%; margin: 0; padding: 6px 10px;
-        background: rgba(8,12,18,.72); border-radius: 8px; font-size: {max(18, w // 28)}px;
-      }}
-      .zone {{ position: absolute; background: rgba(255, 80, 80, .18); pointer-events: none; }}
-      .zone.top {{ left: 0; right: 0; top: 0; height: {SAFE_9_16["top"] * 100}%; }}
-      .zone.bottom {{ left: 0; right: 0; bottom: 0; height: {SAFE_9_16["bottom"] * 100}%; }}
-      .zone.right {{ top: 0; bottom: 0; right: 0; width: {SAFE_9_16["right"] * 100}%; }}
-      .zone-note {{
-        position: absolute; left: 4%; bottom: 24%; margin: 0; max-width: 70%;
-        font-size: {max(14, w // 36)}px; color: #ffd0d0;
-      }}
-    </style>
-  </head>
-  <body>
-    <div id="root" data-composition-id="rea" data-start="0" data-width="{w}" data-height="{h}"
-         data-duration="{duration}" data-fps="{fps}">
-      <audio id="source-audio" src="media/source.mp4" data-start="0" data-duration="{duration}" data-track-index="1"></audio>
-{chr(10).join(clips)}
-{chr(10).join(labels)}
-{safe}
-    </div>
-    <script>
-      const tl = gsap.timeline({{ paused: true }});
-      window.__timelines["rea"] = tl;
-    </script>
-  </body>
-</html>
-'''
-    (folder / "index.html").write_text(html, encoding="utf-8")
-    (folder / "README.md").write_text(
-        "HyperFrames starter wired to the measured cuts of the source video.\n"
-        "Each shot is a muted clip of the original. Sound is one audio track.\n"
-        "Safe-zone overlays appear on 9:16 videos. Edit the HTML; the times come from blueprint.json.\n",
-        encoding="utf-8",
-    )
+def write_template(
+    folder: Path,
+    source: Path,
+    bp: dict,
+    *,
+    footage: Path | None = None,
+    words: list | None = None,
+    pops: list | None = None,
+    hud: dict | None = None,
+) -> None:
+    write_composition(folder, source, bp, footage=footage, words=words, pops=pops, hud=hud)
 
 
 def write_report(path: Path, bp: dict) -> None:

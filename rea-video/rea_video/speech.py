@@ -4,10 +4,46 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
 from rea_video.util import run
+
+# Canonical creator / series spellings. Keys are lowercase, punctuation stripped.
+CREATOR_NAMES = {
+    "wenbu": "Wemmbu",
+    "wemmbu": "Wemmbu",
+    "flamefrags": "FlameFrags",
+    "flamefrag": "FlameFrags",
+    "judelow": "JudeLow",
+    "judelo": "JudeLow",
+    "doomedcow": "DoomedCow",
+    "shadowmct": "ShadowMCT",
+    "clownpierce": "ClownPierce",
+    "clownpierc": "ClownPierce",
+    "unstablebox": "UnstableBox",
+    "beakon": "beakon",
+    "beacon": "beakon",
+    "wackisalami": "wackisalami",
+    "wacky salami": "wackisalami",
+    "lastshard": "Last Shard",
+    "loft": "Law",
+    "parrot": "Parrot",
+    "spoke": "Spoke",
+}
+
+PAIR_NAMES = (
+    (("flame", "frags"), "FlameFrags"),
+    (("flame", "frag"), "FlameFrags"),
+    (("jude", "low"), "JudeLow"),
+    (("doomed", "cow"), "DoomedCow"),
+    (("shadow", "mct"), "ShadowMCT"),
+    (("clown", "pierce"), "ClownPierce"),
+    (("unstable", "box"), "UnstableBox"),
+    (("last", "shard"), "Last Shard"),
+    (("wacky", "salami"), "wackisalami"),
+)
 
 
 def transcribe(path: Path, shots: list[dict], work: Path) -> dict:
@@ -18,6 +54,7 @@ def transcribe(path: Path, shots: list[dict], work: Path) -> dict:
             "engine": None,
             "text": "",
             "segments": [],
+            "words": [],
             "note": "Whisper is not installed. Speech was not transcribed. Cuts, sound and pictures were still measured.",
         }
     try:
@@ -28,17 +65,84 @@ def transcribe(path: Path, shots: list[dict], work: Path) -> dict:
             "engine": None,
             "text": "",
             "segments": [],
+            "words": [],
             "note": f"Whisper failed ({exc}). Speech was not transcribed.",
         }
     aligned = [_align(seg, shots) for seg in segments]
+    words = normalize_words(list(getattr(engine, "words", []) or []))
+    for seg in aligned:
+        seg["text"] = normalize_text(seg["text"])
     text = " ".join(s["text"] for s in aligned if s["text"]).strip()
     return {
         "available": True,
         "engine": getattr(engine, "name", "whisper"),
         "text": text,
         "segments": aligned,
-        "note": "Words come from local Whisper. Times are aligned to the measured shots.",
+        "words": words,
+        "note": "Words come from local Whisper. Creator names are normalized. Times stay on the spoken word boundaries.",
     }
+
+
+def normalize_words(words: list[dict]) -> list[dict]:
+    """Fix creator names and keep each token on its own start/end."""
+    raw = []
+    for item in words:
+        text = str(item.get("text") or "").strip()
+        if not text:
+            continue
+        raw.append(
+            {
+                "start": float(item["start"]),
+                "end": float(item["end"]),
+                "text": text,
+                "color": item.get("color"),
+            }
+        )
+    raw.sort(key=lambda w: w["start"])
+    merged = []
+    i = 0
+    while i < len(raw):
+        if i + 1 < len(raw):
+            pair = (_plain(raw[i]["text"]), _plain(raw[i + 1]["text"]))
+            hit = next((name for keys, name in PAIR_NAMES if pair == keys), None)
+            if hit:
+                merged.append(
+                    {
+                        "start": raw[i]["start"],
+                        "end": raw[i + 1]["end"],
+                        "text": hit,
+                        "color": raw[i].get("color") or raw[i + 1].get("color"),
+                    }
+                )
+                i += 2
+                continue
+        merged.append({**raw[i], "text": fix_token(raw[i]["text"])})
+        i += 1
+    return merged
+
+
+def normalize_text(text: str) -> str:
+    parts = re.findall(r"\S+", text or "")
+    if not parts:
+        return ""
+    fake = [{"start": float(i), "end": float(i) + 0.4, "text": p} for i, p in enumerate(parts)]
+    return " ".join(w["text"] for w in normalize_words(fake))
+
+
+def fix_token(text: str) -> str:
+    plain = _plain(text)
+    if plain in CREATOR_NAMES:
+        return CREATOR_NAMES[plain]
+    if plain.endswith("'s") and plain[:-2] in CREATOR_NAMES:
+        return CREATOR_NAMES[plain[:-2]] + "'s"
+    core = text.strip(".,!?")
+    if _plain(core) in CREATOR_NAMES:
+        return CREATOR_NAMES[_plain(core)]
+    return core or text
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[^a-z0-9']+", "", text.lower())
 
 
 def _engine():
@@ -64,13 +168,19 @@ def _faster_whisper():
         model_name = os.environ.get("REA_WHISPER_MODEL", "small.en")
         model = WhisperModel(model_name, device="cpu", compute_type="int8")
         audio = _wav_16k(path, work)
-        pieces, _info = model.transcribe(audio, word_timestamps=False, vad_filter=True)
+        pieces, _info = model.transcribe(audio, word_timestamps=True, vad_filter=True)
         out = []
+        words = []
         for seg in pieces:
             text = (seg.text or "").strip()
             if text:
                 out.append({"start": float(seg.start), "end": float(seg.end), "text": text})
-        (work / "whisper.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+            for word in seg.words or []:
+                token = (word.word or "").strip()
+                if token:
+                    words.append({"start": float(word.start), "end": float(word.end), "text": token})
+        (work / "whisper.json").write_text(json.dumps({"segments": out, "words": words}, indent=2), encoding="utf-8")
+        run_fw.words = words
         return out
 
     run_fw.name = "faster-whisper"
