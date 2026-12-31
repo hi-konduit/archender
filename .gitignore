@@ -1,2 +1,6 @@
 node_modules/
 __pycache__/
+.rea-peek/
+rea-video/.venv/
+*.pyc
+.pytest_cache/
